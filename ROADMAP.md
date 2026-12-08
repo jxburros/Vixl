@@ -190,7 +190,7 @@ item names the decision it waits on. They can be taken at any time and need no c
 | Whether tagged PDF becomes the default once stable | #719 | Opt-in first |
 | Fund the blind craft re-judge, the tool-call comparison and the competitor lanes (paid agent runs and judges) | #648, #628, #615, #773 | Run once before and once after stage 4, in one budget |
 | Run a public hosted MCP service at all, who operates it, and the allowance model | #770 | Decide before any hosted-only engine work |
-| Build the optional previewer, and how far (view only, review aids, notes, light edits) | #775 | Steps 1-3 only if pursued |
+| Build the optional previewer, and how far (view only, review aids, notes, light edits) | #775 | Steps 1-3 plus in-chat viewing, no edits; see the decisions in [the live view plan](docs/project/live-view.md#11-owner-decisions) |
 | Windows: accept the per-user scheduled task or also build a machine-wide service; agree Studio's detection path | #547 | Per-user task, with Studio detecting `%LOCALAPPDATA%` |
 | Whether the release workflow triggers the container build | #546 | Yes, after the PyPI job |
 | Linear-time regex engine (`google-re2`, optional dependency) or a restricted pattern syntax for service callers | 12.4, #825 | `google-re2` optional, restricted syntax as the fallback |
@@ -973,6 +973,13 @@ issue's acceptance on the VixlExamples gallery documents was not run.
   operates it, the allowance model, AI providers off or bring-your-own-key, and OAuth in the engine or a gateway.
 
 ### A previewer for people watching an agent work (#775)
+
+The full design and staging are in [the live view plan](docs/project/live-view.md): one self-contained page fed
+by a core `live.py` contract over two transports, HTTP (`vixl view`, following the workspace, with change events) and
+MCP Apps (the view inside the agent's own chat, using app-only tools the model never sees), plus notes anchored to a
+point, region or layer. Stages A (anchored notes) and B (HTTP live view) stand alone; stage C starts with a one-day
+spike in a real chat app. The summary below is kept for context.
+
 
 - **Problem:** people compare Vixl with Canva and Figma, where they can see and touch the work; watching an agent today
   needs a second command, and canvas feedback must be described in words.
