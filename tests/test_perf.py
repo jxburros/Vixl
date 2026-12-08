@@ -285,8 +285,17 @@ def test_a_new_hold_of_a_300_layer_cut_paper_scene():  # #754
     # their new offsets: about 0.25 s. The budget is three times that.
     elapsed = min(timed(lambda t=t: render_at(p, t))[0] for t in (170, 250, 340))
     assert elapsed < 0.8
-    # Inside a hold nothing changes at all.
-    assert timed(lambda: render_at(p, 350))[0] < 0.5
+    # Inside a hold nothing changes at all: the frame before is reused whole, with no layer drawn or composited.
+    # That is asserted from the render profile, which a busy runner cannot change; the time budget takes the best
+    # of three like the hold check above, since one call on a shared runner can stall for a second.
+    from vixl.profiling import profile
+
+    with profile(isolated=True) as run:
+        render_at(p, 350)
+    assert run.renders == [{"incremental": True, "dirty_box": [0, 0, 0, 0], "dirty_pixels": 0,
+                            "canvas_pixels": 960 * 540, "changed_layers": 0}]
+    assert run.report()["layers_drawn"] == 0
+    assert min(timed(lambda t=t: render_at(p, t))[0] for t in (350, 360, 400)) < 0.5
 
 
 LARGE_CANVAS = r'''
