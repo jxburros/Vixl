@@ -29,7 +29,7 @@ See the [provider matrix](reference/providers.md#capability-matrix) before choos
 5. [Resolve common problems](troubleshooting.md): installation, text, checks, imports and providers.
 
 Pre-1.0 and in Beta: breaking changes are allowed and noted in the [changelog](../CHANGELOG.md). Current tagged
-source version: **0.35.1** (release pending) ([release notes](../CHANGELOG.md#0351)).
+source version: **0.36.1** (release pending) ([release notes](../CHANGELOG.md#0361)).
 See [installation and updating](reference/releases.md) for Windows, source and agent bundles.
 
 ## Learn by making
@@ -75,7 +75,7 @@ The full index, by area. If you have a goal rather than a feature, start from th
 | AI | [Provider setup and capability matrix](reference/providers.md) |
 | Integration | [Capability discovery](reference/agent-discovery.md), [MCP tool surface](reference/mcp-toolsets.md), [Python, REST and MCP](reference/interfaces.md), [agent skill](../skills/vixl/SKILL.md), [plugins and content packs](reference/plugins.md) |
 | Installation | [Releases, updates and rollback](reference/releases.md) |
-| Contributors and project records | [Project documentation](project/README.md): [house style decisions](project/house-style.md), [roadmap](../ROADMAP.md), [archived plans](project/archive/README.md), [use-case evidence](project/use-case-evidence.md), [render parity](project/render-parity.md), [documentation maintenance](project/documentation-maintenance.md), [brand voice](project/brand-voice.md), [original specification](project/product-spec.md) |
+| Contributors and project records | [Project documentation](project/README.md): [house style decisions](project/house-style.md), [roadmap](../ROADMAP.md), [live view plan](project/live-view.md), [archived plans](project/archive/README.md), [use-case evidence](project/use-case-evidence.md), [render parity](project/render-parity.md), [documentation maintenance](project/documentation-maintenance.md), [brand voice](project/brand-voice.md), [original specification](project/product-spec.md) |
 
 ## Deeper examples
 

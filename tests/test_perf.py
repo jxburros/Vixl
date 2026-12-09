@@ -199,11 +199,22 @@ def test_one_move_on_a_large_lit_scene():  # #595
     p.apply({"type": "lighting", "ambient": 0.9, "vignette": 0.4,
              "lights": [{"x": 2000, "y": 1500, "radius": 900, "intensity": 0.4}]}, detail="brief")
     p.render()
-    p.apply({"type": "move", "target": "c0", "x": 140, "y": 150}, detail="brief")
+    from vixl.profiling import profile
+
     # Lighting made every render composite and light the whole 16-megapixel canvas (about 6 s); now only the moved
-    # layer's neighbourhood is composited and lit again (about 0.15 s; a loaded macOS runner took 0.9 s).
-    elapsed, _ = timed(p.render)
-    assert elapsed < 2.5
+    # layer's neighbourhood is composited and lit again (about 0.15 s; a loaded macOS runner took 0.9 s). The
+    # profile shows that for every move, which runner load cannot change; the time budget takes the best of three
+    # moves, since one render on a shared runner has stalled for over 3 s.
+    times = []
+    for x, y in ((140, 150), (160, 170), (120, 130)):
+        p.apply({"type": "move", "target": "c0", "x": x, "y": y}, detail="brief")
+        with profile(isolated=True) as run:
+            times.append(timed(p.render)[0])
+        (rendered,) = run.renders
+        assert rendered["incremental"] and rendered["changed_layers"] == 1, rendered
+        assert rendered["dirty_pixels"] < 40_000, rendered  # about 300 × 300 of the 4000 × 4000 canvas
+        assert run.report()["layers_drawn"] <= 1
+    assert min(times) < 2.5
 
 
 def test_object_check_on_many_declared_objects_over_animation_frames():  # #378
@@ -285,8 +296,17 @@ def test_a_new_hold_of_a_300_layer_cut_paper_scene():  # #754
     # their new offsets: about 0.25 s. The budget is three times that.
     elapsed = min(timed(lambda t=t: render_at(p, t))[0] for t in (170, 250, 340))
     assert elapsed < 0.8
-    # Inside a hold nothing changes at all.
-    assert timed(lambda: render_at(p, 350))[0] < 0.5
+    # Inside a hold nothing changes at all: the frame before is reused whole, with no layer drawn or composited.
+    # That is asserted from the render profile, which a busy runner cannot change; the time budget takes the best
+    # of three like the hold check above, since one call on a shared runner can stall for a second.
+    from vixl.profiling import profile
+
+    with profile(isolated=True) as run:
+        render_at(p, 350)
+    assert run.renders == [{"incremental": True, "dirty_box": [0, 0, 0, 0], "dirty_pixels": 0,
+                            "canvas_pixels": 960 * 540, "changed_layers": 0}]
+    assert run.report()["layers_drawn"] == 0
+    assert min(timed(lambda t=t: render_at(p, t))[0] for t in (350, 360, 400)) < 0.5
 
 
 LARGE_CANVAS = r'''
