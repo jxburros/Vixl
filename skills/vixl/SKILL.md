@@ -28,16 +28,16 @@ vixl_apply(create={path: "card.vixl", purpose: "social", layout: {name: "hero-st
 
 It creates the document at the purpose's size, installs the rolled font pairing, runs `layout-apply` with every slot
 filled, applies the look, runs `check` and the starter suite and returns a preview, all or nothing.
-`vixl_reference(brief)` (CLI `vixl guide BRIEF`) names the kind, its layouts, looks, styles, `motifs`, a `tests`
-plan and its `finishing_pass` tier; `vixl_reference('layouts')` lists layouts and slots; `vixl_reference('fonts')`
-→ `font_pairing` (or `font-pair`) picks type.
+Call `vixl_reference(brief)` (CLI `vixl guide BRIEF`) first: one response has `create` and, under
+`first_build`, the layout's slots, operation fields, craft notes, checks and export call, so no other lookup is
+needed (plus looks, styles, `motifs`, `tests`, `finishing_pass`). `font-pair` picks type.
 
 Step by step only for edits and for art without a text frame:
 
 1. **Edits**: `vixl_document(action='inspect')`, then `vixl_apply(operations=[…], check=true, suites=true,
    preview=true)` batches (the core loop).
-2. **Art without a text frame** (icons, characters, scenes, patterns): `vixl_document(action='create', size=…)`,
-   then `shape`, `pen`, `pathfinder`, `organic` and `radial-repeat`; a `look` (glow, soft-shadow, grain …) so flat
+2. **Art without a text frame** (icons, characters, scenes, patterns): `vixl_document(action='create', purpose=…)`
+   (`start` names the layout, slots and margins), then `shape`, `pen`, `pathfinder`, `organic` and `radial-repeat`; a `look` (glow, soft-shadow, grain …) so flat
    shapes read as finished; a named style via `style-set`.
 3. **Test**: the brief's requirements as a suite first (`suite-set`, or a starter with
    `vixl_apply(workflow='suite-use', request={name})`), run with `check=true, suites=true, preview=true`.
@@ -54,15 +54,15 @@ Details: [workflow](references/workflow.md), [testing](references/testing.md).
 1. **Orient**: `vixl_document(action='inspect')` (CLI `vixl -p F.vixl inspect --json`). Note the canvas size,
    layer names or IDs and `bounds` (`[x, y, width, height]`).
 2. **Plan one batch** of canonical operations; dry-run anything risky (`dry_run: true`).
-3. **Apply** and read the change summary, its `warnings` and `normalized` (use that spelling next time).
-4. **Check without looking**: `vixl_check` lists only problems (bounds, overlap, contrast, safe area, legibility,
-   composition, `use-size`, declared objects against their kind); then run your suite. Measure, don't eyeball:
-   `vixl_check(action='measure')`, `action='spacing'`, `action='validate'`.
+3. **Apply, check and look in one call**: `vixl_apply(operations=[…], check=true, preview=true)`. Read the changes
+   (`warnings`, `normalized`), the findings (bounds, overlap, contrast, safe area, legibility, composition,
+   objects) and the preview; fix the `fix` findings in the next batch. Never declare a visual task done
+   without looking.
+4. **If needed**: `vixl_check(action='measure')`, `action='spacing'`, `action='validate'`;
+   `vixl_render(region=…, max_width, max_height)` is 1:1, `isolate=["mascot"]` shows one object, `action='compare'`
+   before and after.
 5. **Finishing pass** (above), or `undo` an edit that did not help.
-6. **Look**: `vixl_render()` returns a reduced preview; `region` with `max_width`/`max_height` is 1:1,
-   `isolate=["mascot"]` shows one object, `action='compare'` shows before and after. Never declare a visual task
-   done without looking.
-7. **Export** once `vixl_check(profile="final")` passes: `vixl_export` (PNG, JPEG, WebP, SVG, PDF, PPTX, PSD,
+6. **Export** once `vixl_check(profile="final")` passes: `vixl_export` (PNG, JPEG, WebP, SVG, PDF, PPTX, PSD,
    HTML, fonts, animation, Lottie, FIGMA).
 
 ## Top gotchas

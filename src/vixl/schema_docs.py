@@ -1079,6 +1079,45 @@ def schema_brief(variant):
     return brief
 
 
+def operation_variant(kind):
+    """One operation type's exact schema (fields, enums, requirements, summary and examples), or None."""
+    from .normalize import _canonical_type
+    from .constants import EFFECTS
+    from .schema import operation_schema
+
+    variants = {v["properties"]["type"]["const"]: v
+                for v in operation_schema()["properties"]["operations"]["items"]["oneOf"]}
+    canonical = _canonical_type(kind, set(variants))
+    if canonical not in variants:
+        return None
+    variant = deepcopy(variants[canonical])
+    for field in ("path", "linked"):
+        if field != "path" or canonical not in ("text-layout", "shape", "select"):
+            variant["properties"].pop(field, None)
+    if canonical == "effect":
+        variant["properties"]["name"] = {"enum": sorted(EFFECTS)}
+    return variant
+
+
+SIGNATURE_FIELDS = 14  # optional fields a signature types; the rest are listed by name
+
+
+def schema_signature(variant):
+    """The smallest useful form of one operation variant, for a guide that carries several (``briefs.first_build``):
+    the summary, each required field with its type, and the optional fields, typed up to ``SIGNATURE_FIELDS``
+    and named past it. No example and no descriptions: ``schema_brief`` and the full schema have those."""
+    brief = schema_brief(variant)
+    signature = {key: brief[key] for key in ("summary", "required") if key in brief}
+    fields = brief.get("fields") or {}
+    names = list(fields)
+    if isinstance(fields, dict):
+        signature["fields"] = {name: fields[name] for name in names[:SIGNATURE_FIELDS]}
+        names = names[SIGNATURE_FIELDS:]
+    if names:
+        signature["more_fields"] = names
+    return signature
+
+
 def property_schema(variant, path):
     """The schema of one property of ``variant`` named by a dot path below the operation type
     (``"wrap"``, ``"slots.title"``, ``"points.x"`` walks array items); None when no such property exists."""

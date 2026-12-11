@@ -21,6 +21,7 @@ from .assets import read_bounded
 from .errors import VixlError, require
 from .fileio import file_lock
 from .model import Limits
+from .schema_docs import operation_variant  # noqa: F401 - the reference actions and their callers read it here
 
 Positive = Annotated[int, Field(ge=1)]
 Document = Annotated[str | None, Field(description=".vixl path; default: active document")]
@@ -349,7 +350,8 @@ def document_create(
     """Create and activate a new .vixl file from a named size, width/height, a purpose or a template (with none of
     them 1080×1080). Print sizes record dpi, bleed, safe area and trim/safe guides; the document gets reproducible
     design defaults (seed, variety), the palette background and the rolled font pairing; house_style='off' rolls
-    none of them."""
+    none of them. With a purpose (or a size that implies one) the result's start block names the rolled layout,
+    its slots, the margin and safe area and the next call."""
     session = ctx.session
     if template is not None:
         from .resources import create_template
@@ -382,7 +384,13 @@ def document_create(
                 created["typography"] = pair_fonts(project, font_pairing)
         except VixlError as exc:  # the document exists; say the pairing did not apply instead of hiding it
             created["font_pairing_error"] = str(exc)
-    return located(session, created if verbose else terse_document(created), path)
+    from .briefs import starting_layout
+
+    start = starting_layout(created.get("design_defaults"), created.get("canvas") or {})
+    result = created if verbose else terse_document(created)
+    if start:
+        result["start"] = start
+    return located(session, result, path)
 
 
 @action("vixl_document", "open")
@@ -565,26 +573,6 @@ def teach(exc, operations):
     if schemas and not isinstance(details.get("schema"), dict):
         details["schema"] = schemas  # the exact contract, in place of a pointer to look it up
     return exc
-
-
-def operation_variant(kind):
-    """One operation type's exact schema (fields, enums, requirements, summary and examples), or None."""
-    from .normalize import _canonical_type
-    from .constants import EFFECTS
-    from .schema import operation_schema
-
-    variants = {v["properties"]["type"]["const"]: v
-                for v in operation_schema()["properties"]["operations"]["items"]["oneOf"]}
-    canonical = _canonical_type(kind, set(variants))
-    if canonical not in variants:
-        return None
-    variant = deepcopy(variants[canonical])
-    for field in ("path", "linked"):
-        if field != "path" or canonical not in ("text-layout", "shape", "select"):
-            variant["properties"].pop(field, None)
-    if canonical == "effect":
-        variant["properties"]["name"] = {"enum": sorted(EFFECTS)}
-    return variant
 
 
 @action("vixl_apply", "batch")
