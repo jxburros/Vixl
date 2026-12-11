@@ -8,7 +8,9 @@ from vixl import Project, briefs
 # Measured after the change: guide('poster') 6,620-6,875 characters over a dozen rolls (7,973 before, 7,521 at
 # the 0.30.5 measurement); a hero-statement layout-apply result at detail=brief 3,151 (3,714 before), its layout
 # block 1,862 (2,321).
-GUIDE_POSTER_BUDGET = 7_000
+# With first_build (the loop, canvas, layout slots, operation fields, craft notes and checks; the lookups it
+# replaces came to about 19,000 characters): 11,440-11,610 over a dozen rolls.
+GUIDE_POSTER_BUDGET = 12_000
 LAYOUT_APPLY_BUDGET = 3_500
 LAYOUT_BLOCK_BUDGET = 2_000
 
