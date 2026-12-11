@@ -18,6 +18,9 @@ that motivated this took about 50 tool calls by importing and moving every badge
 Through MCP this is `vixl_apply(workflow='merge-impose', request=request, document=template)` (the template defaults
 to the open document); on the CLI it is `vixl merge`; REST does not serve it (it writes files).
 
+For the job around the merge (proofs, a recorded sign-off and a package for the printer), see
+[a print run with proofs and sign-off](../automation/print-run-sign-off.md).
+
 ## The template
 
 An ordinary `.vixl` document designed at the size of one copy, with `${variables}` where the data goes. Make

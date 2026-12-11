@@ -10,6 +10,11 @@ Run `python examples/build_production_demo.py --output examples/output/productio
 for a complete offline example with a six-image campaign, an animated WebP, a shot
 sequence and a reusable library component.
 
+Three jobs are written up start to finish, with what to check and what they cost:
+[400 localized variants from a CSV](batch-localized-variants.md),
+[a weekly social set from a data feed](weekly-social-set.md) and
+[a print run with proofs and sign-off](print-run-sign-off.md).
+
 ## Interfaces
 
 Canonical operations work through `Project.apply`, `vixl apply`, REST `/operations`,

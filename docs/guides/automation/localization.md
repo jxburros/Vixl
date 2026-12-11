@@ -127,6 +127,9 @@ vixl -p master.vixl workflow localize --request localize.json
   rebuilds German; a change to shared artwork rebuilds all) and reports the rest as `reused`. A file in `output_dir`
   that the record did not write is refused unless `overwrite: true`.
 
+For the whole job on real numbers (80 CSV rows in five languages, checked and timed), see
+[400 localized variants from a CSV](batch-localized-variants.md).
+
 ## Limits
 
 - Mirroring moves top-level layers and flips constraints and alignment; layers inside a group keep their place in it.
