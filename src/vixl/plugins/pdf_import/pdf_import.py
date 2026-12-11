@@ -315,8 +315,10 @@ class PageReader:
                 self.candidate.limits.size(width, height)
                 start = self.backdrop(objects)
                 # A PDF page is paper: white unless the page paints a backdrop of its own.
+                # The page's pixels per inch go with its size: a document made at 300 dpi would otherwise export
+                # the adopted 612 x 792 px Letter page two inches wide.
                 canvas = {"type": "canvas", "width": width, "height": height,
-                          "background": self.background or "#ffffff"}
+                          "background": self.background or "#ffffff", "dpi": round(72 * self.k, 4)}
                 self.operations.append(canvas)
             for index in range(start, count):
                 # Read into a buffer: an object that falls back leaves nothing behind, and a pending run of

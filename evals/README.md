@@ -64,6 +64,38 @@ The Claude agent uses a manual tool-use loop: assistant turns are appended uncha
 blocks stay valid), parallel tool results return in a single user message, prompt caching is on,
 and server-side refusal fallbacks (`fallbacks: "default"`) are enabled unless `--no-fallbacks`.
 
+## Quality per release
+
+`python -m evals.release_quality` scores a small fixed set of briefs (the four craft briefs, a filled layout, a
+story list, a thumbnail and a deck) and compares them with the newest earlier version in
+`evals/quality-history.json`: a brief that stops passing, or a craft or judge score that falls by more than 0.05,
+is a drop. `--record` stores the current version's entry, `--check` exits 1 on a drop.
+
+```bash
+python -m evals.release_quality --record                           # offline, part of every release
+python -m evals.release_quality --agent claude --judge --record    # a model doing the briefs (spends API credits)
+```
+
+Record the offline entry with every version bump: `tests/test_release_quality.py` fails when the current version
+has none, or when a fresh run scores below it or below the previous release. The offline entry replays the
+reference solutions, so it moves only when a default, a layout or a check changes a finished page; the reference
+solutions score 1.0, so it catches regressions and cannot show improvement. Guidance changes (type pairing, layout
+variety, spacing) show only in the `--agent claude --judge` entry, which the **Agent eval** workflow can record
+when the API key is configured.
+
+## Where the calls go
+
+`python -m evals.call_breakdown PATH…` reads recorded traces (`results.json` from `evals.run`, or the
+`src/trace.json` files `evals.craft_rerun` keeps per brief and round) and groups every tool call by purpose:
+reading references, inspecting, creating, applying, fixing after a check, checking, rendering and exporting. It then
+ranks the runs of two to four consecutive calls by how many calls they would save as one call. Run it on a live
+tool-comparison re-run to choose call-reduction targets; a reference replay shows only the scripted solutions, not
+what an agent does.
+
+```bash
+python -m evals.call_breakdown eval-results/results.json
+```
+
 ## Token baseline
 
 `python -m evals.token_baseline` records the cost of one representative brief per kind of work (a graphic, a chart,

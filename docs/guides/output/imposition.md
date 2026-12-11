@@ -18,6 +18,12 @@ that motivated this took about 50 tool calls by importing and moving every badge
 Through MCP this is `vixl_apply(workflow='merge-impose', request=request, document=template)` (the template defaults
 to the open document); on the CLI it is `vixl merge`; REST does not serve it (it writes files).
 
+A multi-page document that is to be folded and stapled is a different job with the same sheets, marks and outputs:
+`booklet-impose` puts reader-order pages onto printer spreads; see [Saddle-stitched booklets](#saddle-stitched-booklets).
+
+For the job around the merge (proofs, a recorded sign-off and a package for the printer), see
+[a print run with proofs and sign-off](../automation/print-run-sign-off.md).
+
 ## The template
 
 An ordinary `.vixl` document designed at the size of one copy, with `${variables}` where the data goes. Make
@@ -124,6 +130,109 @@ vixl merge --rerun sheet.vixl [--data new.csv] [--out new.pdf]
 
 The workspace is the current folder; the template (a positional `.vixl`, `-p`, or the current document),
 data and outputs must be inside it.
+
+## Saddle-stitched booklets
+
+`booklet-impose` takes a multi-page `.vixl` whose pages are in **reading order** and writes **printer spreads**:
+two pages on each side of a sheet, ordered so that the printed sheets, stacked, folded in half and stapled through
+the fold, read 1, 2, 3 … It is the last step of a zine, programme or small catalogue; nothing in the source
+document changes.
+
+```json
+{"action": "booklet-impose",
+ "request": {"source": "zine.vixl", "creep": 0.03,
+             "sheet": {"slug": "{source} · sheet {sheet}/{sheets} {side} · {left}|{right}"},
+             "output": "zine-print.pdf", "sheet_document": "zine-sheets.vixl"}}
+```
+
+Through MCP this is `vixl_apply(workflow='booklet-impose', request=request, document=source)` (the source defaults to
+the open document); on the CLI it is `vixl booklet`; REST does not serve it.
+
+### Page order
+
+With the page count padded to a multiple of four (N), sheet *k* counted from the outside (the cover sheet is 0)
+carries pages N−2k and 2k+1 on its front and 2k+2 and N−2k−1 on its back, left to right. Eight pages make two
+sheets:
+
+| Sheet | Front (left, right) | Back (left, right) |
+| --- | --- | --- |
+| 1 (outside) | 8, 1 | 2, 7 |
+| 2 (inside) | 6, 3 | 4, 5 |
+
+The report's `plan` lists every sheet side in print order (`page` is the PDF page; `sheet`, `side`, `left`, `right`
+are booklet page numbers, `null` for a blank). **Run it with `dry_run: true` first** and read the plan: it writes
+nothing.
+
+A count that is not a multiple of four is padded with blank pages. They are never added silently: `blank_pages`
+lists their booklet page numbers and a `blank_pages` warning says so. `blanks: "end"` (default) puts them after the
+last page; `blanks: "before-last"` puts them before it, so the last page stays the outside back cover. A blank is an
+empty cell (sheet colour), not a page of the source.
+
+`pages` chooses and orders the pages (`"1-8,back"`, or a list of names and numbers); by default every page that is
+not hidden is used, in document order.
+
+### Request fields
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `source` | the open document | The saved multi-page `.vixl`, inside the workspace. |
+| `pages` | all that are not hidden | Pages in reading order: names, numbers or ranges. |
+| `sheet` | the spread plus room for marks | The press sheet, with the keys of [the sheet spec](#the-sheet-spec) except `cols`, `rows`, `gutter` and `order` (a side always holds two pages that meet at the fold). Without `size` or `width`/`height` the sheet is two pages wide plus margins that hold the marks (and the slug text); `dry_run` reports its size. A named size lies the way the spread does unless `orientation` says otherwise (landscape for upright pages). Slug fields: `{source}`, `{sheet}`, `{sheets}`, `{side}` (`front`/`back`), `{left}`, `{right}`, `{page}`, `{pages}`. |
+| `creep` | 0 | Creep (shingling) compensation, in the sheet's unit: how far the pages of the innermost sheet move toward the fold. |
+| `flip` | `short` | The edge the printer turns the sheet on for the second side. |
+| `fold_marks` | `true` | Keep the two marks at the fold (`fold-top`, `fold-bottom`) among the crop marks. |
+| `blanks` | `end` | Where padding pages go: `end` or `before-last`. |
+| `output` | none | The print PDF: two PDF pages per sheet, front then back. A `.vixl` path writes the sheet document instead. |
+| `sheet_document` | none | The editable sheet document: one page per sheet side (`sheet-1-front`, `sheet-1-back`, …), one live [`link`](linked-documents.md) layer per booklet page (`page-N`). |
+| `dry_run` | `false` | Return the plan and layout without writing. |
+| `replace` | `false` | Overwrite existing outputs. |
+
+### Bleed, the fold and marks
+
+A source made with bleed (`vixl new a5 --bleed`) prints its bleed on the three outer edges of each page. There is
+**no bleed at the fold**: the two pages of a side meet there, so each is cut off at its trim edge. Artwork that
+should run across a centre spread has to be drawn on both pages. `sheet.bleed` lowers or removes the bleed as it
+does for a merge.
+
+Crop marks sit in the margins at the outer trim edges, and the fold gets a mark at the top and bottom
+(`fold_marks: false` leaves those out; `crop_marks: false` removes all marks). A named sheet has to leave room for
+them: half-letter pages fill a letter sheet exactly, so `{"size": "letter"}` needs
+`"margin": 0, "crop_marks": false`, or a larger sheet such as `tabloid`.
+
+### Creep
+
+Folded sheets nest, so the inner ones stick out at the fore edge and lose that much when the booklet is trimmed
+flush. `creep` compensates: the pages of the innermost sheet move toward the fold by that length, the cover sheet
+does not move, and the sheets between move in proportion (the report's `plan` gives each side's `creep`). What crosses
+the fold is cropped and the marks stay where they are. A usual value is the paper thickness times the number of
+sheets; it may not exceed a quarter of the page width. Without bleed, the fore edge of inner sheets shows a strip of
+sheet colour that the trim removes (`creep_without_bleed` warning).
+
+### Duplex printing
+
+The spread is landscape, so a duplex printer must turn the sheet on its **short edge** for the backs to come out
+upright: that is `flip: "short"`, the default, and the usual "booklet" or "flip on short edge" driver setting. For a
+printer that only turns on the long edge, `flip: "long"` rotates every back side by 180° (the two pages swap places
+and are drawn upside down on the sheet, marked `rotated` in the plan), so the folded result is the same.
+
+### Outputs and the CLI
+
+The PDF is the same vector path as a merge (selectable text, exact sheet size, `raster_fallbacks` listed), and the
+sheet document's cells are live links: editing a page of the source updates the sheets without another run. A
+changed page *count* needs a new run, because the plan changes. Existing outputs are never overwritten unless
+`replace: true`.
+
+```text
+vixl booklet [SOURCE.vixl] --out zine-print.pdf [--sheet-document zine-sheets.vixl] [--pages 1-8,back]
+             [--creep 0.03] [--flip short|long] [--blanks end|before-last] [--no-fold-marks]
+             [--size tabloid] [--orientation landscape] [--unit mm] [--dpi 300] [--margin 0.5]
+             [--bleed template|0.125] [--no-crop-marks] [--registration] [--slug TEXT] [--align top-left]
+             [--background COLOR] [--dry-run] [--replace]
+```
+
+Limits: one signature (every sheet nests inside the cover sheet), at most 500 sheet sides (1,000 pages), and every
+page of the source has the document's one canvas size. Perfect binding and multi-signature (section-sewn) books are
+not imposed.
 
 ## Notes and limits
 

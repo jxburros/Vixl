@@ -1,13 +1,19 @@
 name: Vixl document check
-description: Check .vixl documents with vixl check --all, optionally pixel-diff them against the base branch, and report the results as a summary, annotations, JUnit or SARIF.
+description: Check .vixl documents, and PDF, SVG and image files from any design tool, with vixl check --all, optionally pixel-diff them against the base branch, and report the results as a summary, annotations, JUnit or SARIF.
 branding:
   icon: image
   color: purple
 
 inputs:
   paths:
-    description: Globs of documents to check, separated by spaces or newlines.
+    description: Globs of documents to check, separated by spaces or newlines. A glob that names a PDF, SVG, PNG, JPEG, WebP, TIFF or PPTX (exports/**/*.pdf) checks those files, whichever tool made them.
     default: "**/*.vixl"
+  spec:
+    description: "For PDF, SVG, image and deck files among paths: the delivery spec and design profile to check them against (instagram-feed, print-letter-bleed, accessible-deck ...; vixl check-file --list). Empty: the default preset."
+    default: ""
+  design:
+    description: "Design checks on those files: true (delivery spec and design: contrast, text size, safe area, bleed), false (delivery spec only) or only (design only, for a source file checked against a profile for another format)."
+    default: "true"
   group:
     description: A project group to check (its members plus the group consistency checks) instead of, or as well as, paths.
     default: ""
@@ -95,6 +101,8 @@ runs:
         VIXL_SUITE: ${{ inputs.suite }}
         VIXL_FAIL_ON: ${{ inputs.fail-on }}
         VIXL_PROFILE: ${{ inputs.profile }}
+        VIXL_SPEC: ${{ inputs.spec }}
+        VIXL_DESIGN: ${{ inputs.design }}
         VIXL_BASE: ${{ inputs.compare-base == 'true' && github.event.pull_request.base.sha || '' }}
         VIXL_CHANGED: ${{ inputs.changed-only == 'true' && github.event.pull_request.base.sha || '' }}
         VIXL_PROOF: ${{ inputs.proof }}
@@ -111,6 +119,9 @@ runs:
         # An empty fail-on leaves the level to the profile (its fail_on), else error.
         [ -n "$VIXL_FAIL_ON" ] && args+=(--fail-on "$VIXL_FAIL_ON")
         [ -n "$VIXL_PROFILE" ] && args+=(--profile "$VIXL_PROFILE")
+        [ -n "$VIXL_SPEC" ] && args+=(--spec "$VIXL_SPEC")
+        [ "$VIXL_DESIGN" = "false" ] && args+=(--no-design)
+        [ "$VIXL_DESIGN" = "only" ] && args+=(--design-only)
         [ -n "$VIXL_GROUP" ] && args+=(--group "$VIXL_GROUP")
         [ -n "$VIXL_CHECKS" ] && args+=(--checks $VIXL_CHECKS)
         [ -n "$VIXL_SUITE" ] && args+=(--suite "$VIXL_SUITE")

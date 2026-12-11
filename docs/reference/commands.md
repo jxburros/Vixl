@@ -22,6 +22,7 @@ project with appropriate layers or input files. See each guide for complete crea
 | Field inspection | `field list`, `render --show-fields --out fields.png` | [Forms](../guides/output/forms.md) |
 | Fillable PDF | `export form.pdf --fillable` | [Forms](../guides/output/forms.md#the-fillable-pdf) |
 | Tagged PDF (structure tree) | `export report.pdf --tagged` | [Accessibility](../guides/output/accessibility.md#tagged-pdf) |
+| Dielines (cut, fold, perf lines) | `die-cut LAYER`, `dieline LAYER --kind fold`, `dieline --points 0,300 800,300 --kind fold`, `dieline-net box --width 60 --height 90 --depth 25 --unit mm`, `export die.pdf --dielines only` | [Dielines](../guides/finishing/color-and-print.md#dielines-cut-fold-and-perforation-lines) |
 | A printer's template as guides | `guides-import template.png --color '#00a651=safe' --save NAME`, `guide-set NAME`, `guide NAME --rect X Y W H --role safe` | [A printer's template](../guides/layout/guides.md#a-printers-template-guide-roles) |
 | Filled copy | `form fill --set email=ada@example.com --out ada.pdf` | [Forms](../guides/output/forms.md#filling) |
 | Validate CSV fills | `form fill --data rows.csv --dry-run` | [Form tutorial](../tutorials/forms-and-decks.md) |
@@ -34,6 +35,7 @@ project with appropriate layers or input files. See each guide for complete crea
 | Whole piece in one call | `compose --request req.json [--preview p.png] [--workspace DIR]` | [Interfaces](interfaces.md#build-a-piece-in-one-call) |
 | Pixel diff of two files | `diff before.vixl after.png [--out diff.png] [--mode diff\|side-by-side] [--threshold 8] [--max-fraction F] [--overwrite]` | [CI](../guides/automation/ci.md#the-same-checks-locally) |
 | Check an exported file against a delivery spec | `check-file FILE [--spec NAME\|JSON] [--document DOC.vixl] [--list]` | [Verify the delivered file](../guides/output/exporting.md#verify-the-delivered-file) |
+| Design-check a PDF, SVG or Figma JSON from any tool (contrast, text size, safe area, bleed), by page and element | `check-file FILE --design \| --profile NAME [--design-only] [--page N] [--node ID]`; many files: `check --all "exports/**/*.pdf" --spec NAME` | [Design-check a file from another tool](../guides/output/exporting.md#design-check-a-file-from-another-tool) |
 | Proof page | `workflow proof --request proof.json --workspace .` | [Proof pages](../guides/automation/production.md#proof-pages) |
 | Logo package | `workflow logo-package --request logo.json --workspace .` | [Logo packages](../guides/automation/production.md#logo-packages) |
 | Delivery package | `package (--production out/production.json \| --files GLOB…) --out delivery.zip [--source DOC.vixl] [--name TEMPLATE] [--layout by-format\|by-artboard] [--lock FILE] [--decisions FILE] [--no-check] [--no-proof] [--dry-run] [--overwrite]` | [Delivery packages](../guides/automation/production.md#delivery-packages) |
@@ -441,6 +443,9 @@ vixl export FILE.pdf|.tif|.jpg --cmyk [--icc PROFILE.icc] [--intent perceptual|r
 vixl export FILE --proof [--icc PROFILE.icc] | --simulate protanopia|deuteranopia|tritanopia|achromatopsia
 vixl export FILE.ico [--icon-sizes 16 32 48] | export-icons --out DIR [--set web|apple|android|windows|all]
 vixl check --checks print color_vision [--ink-limit 300] [--min-ppi 200]
+vixl dieline [LAYER …] [--kind cut|fold|perf|none] [--points X,Y X,Y …] [--closed] [--spot NAME] [--bleed PX]
+vixl dieline-net folded-card|sleeve|box --width W --height H [--depth D] [--unit px|mm|cm|in] [--panels N]
+vixl export FILE.pdf [--dielines include|exclude|only]
 
 vixl brushes | brush-define NAME --base BRUSH [--settings JSON] [--description TEXT]
 vixl paint-layer [--name N] [--width W] [--height H] [--x X] [--y Y]
@@ -481,11 +486,17 @@ vixl merge [TEMPLATE.vixl] --data rows.csv --out sheets.pdf [--sheet-document sh
     [--unknown warn|error|ignore] [--defaults error|warn|ignore] [--check design]
     [--skip-invalid] [--dry-run] [--replace]
 vixl merge --rerun sheets.vixl [--data new.csv] [--out new.pdf]
+
+vixl booklet [SOURCE.vixl] --out booklet.pdf [--sheet-document sheets.vixl] [--pages 1-8,back]
+    [--creep 0.03] [--flip short|long] [--blanks end|before-last] [--no-fold-marks]
+    [--size tabloid] [--margin 0.5] [--bleed template|0.125] [--no-crop-marks] [--registration]
+    [--slug TEXT] [--dry-run] [--replace]
 ```
 
 [Linked documents](../guides/output/linked-documents.md) render another `.vixl` live (`--allow-linked` for sources outside the current
 folder); [imposition](../guides/output/imposition.md) lays CSV rows out on print sheets with crop marks, as a vector-text PDF and an editable
-sheet of links.
+sheet of links, and `vixl booklet` orders a multi-page document's pages into
+[saddle-stitch printer spreads](../guides/output/imposition.md#saddle-stitched-booklets) (`--dry-run` prints the page plan).
 
 ## Catalog export for host applications
 

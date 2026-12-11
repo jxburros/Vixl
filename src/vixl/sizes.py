@@ -497,7 +497,7 @@ def validate_canvas(canvas):
                 require(set(value) <= set(SIDES) and all(isinstance(v, int) and 0 <= v < limit for v in value.values()),
                         "Invalid canvas safe", "invalid_project")
             elif key == "bleed":  # whole or half pixels (bleed_pixels)
-                require(isinstance(value, (int, float)) and not isinstance(value, bool) and (value * 2).is_integer()
+                require(isinstance(value, (int, float)) and not isinstance(value, bool) and float(value * 2).is_integer()
                         and 0 <= value < limit, "Invalid canvas bleed", "invalid_project")
             else:
                 require(isinstance(value, int) and 0 <= value < limit, f"Invalid canvas {key}", "invalid_project")

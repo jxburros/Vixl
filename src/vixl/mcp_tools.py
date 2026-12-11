@@ -130,11 +130,12 @@ def typed_ai(session, command, words=(), document=None, **options):
 SHARED_TOOLS = {"vixl_document", "vixl_render", "vixl_job"}
 TOOLS = ("vixl_document", "vixl_apply", "vixl_check", "vixl_render", "vixl_export", "vixl_reference", "vixl_job")
 INSTRUCTIONS = (
-    "Vixl edits layered design documents in this workspace. Call vixl_reference() first for the working loop, or "
-    "vixl_reference(BRIEF) for how to make a kind of work. Loop: vixl_document(action='create', path, size or "
-    "purpose) → vixl_apply(operations=[…], check=true) (atomic batches; fields per operation: "
-    "vixl_reference('operations', name=[types])) → fix the 'fix' findings → vixl_render() to look → "
-    "vixl_export(path). Each tool takes rare parameters in options (vixl_reference(TOOL) lists them per action); "
+    "Vixl edits layered design documents in this workspace. Call vixl_reference(BRIEF) first: it has the create "
+    "object, layout slots, operation fields, checks and export (vixl_reference() lists kinds). "
+    "Loop: vixl_document(action='create', path, purpose) returns its layout → "
+    "vixl_apply(operations=[…], check=true, preview=true) edits, checks and previews → fix 'fix' findings "
+    "(vixl_render zooms in) → vixl_export(path). "
+    "Each tool takes rare parameters in options (vixl_reference(TOOL) lists them per action); "
     "errors return the fields expected. Pass document= when several documents are open. " + DATA_SENTENCE
 )
 AI_INSTRUCTIONS = (

@@ -285,7 +285,7 @@ def test_cli_and_plugin_registration(tmp_path):
         "type": "guide-set", "name": "acme-wrap", "fit": "stretch", "replace": True}
     assert targets.mode("guide-set") == "one"
     row = next(row for row in plugins.describe() if row["name"] == "print_templates")
-    assert row["operations"] == ["guide-set"] and row["workflows"] == ["guide-set-save", "guides-import"]
+    assert row["operations"] == ["dieline-net", "guide-set"] and row["workflows"] == ["guide-set-save", "guides-import"]
     assert Image.open(FIXTURES / "wrap-template.png").size == template.SIZE
 
 

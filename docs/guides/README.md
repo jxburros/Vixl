@@ -36,7 +36,7 @@ end-to-end walkthroughs live in the [tutorials](../README.md#learn-by-making).
 | [Looks](finishing/looks.md) | Finishing flat shapes in one operation |
 | [Scene atmosphere and motifs](finishing/atmosphere.md) | Light, haze and repeated motifs |
 | [Irregularity and torn edges](finishing/irregular.md) | Imperfect edges and torn paper |
-| [Color language and print output](finishing/color-and-print.md) | Color spaces, print profiles and proofing |
+| [Color language and print output](finishing/color-and-print.md) | Color spaces, print profiles, proofing, and dielines (cut, fold and perforation lines) |
 
 ## Text (`text/`)
 
@@ -55,6 +55,7 @@ end-to-end walkthroughs live in the [tutorials](../README.md#learn-by-making).
 | [Hand drawings](images/drawing.md) | Importing and cleaning up sketches |
 | [Local artistic filters](images/artistic-filters.md) | Filters and SVG export |
 | [Import from Figma](images/figma.md) | Mapping Figma files to layers |
+| [From Canva to Vixl](images/canva.md) | Checking a Canva PDF download as it is, or importing it to edit, check and export |
 | [Visual craft and media review](images/media-craft.md) | Materials, light and reviewing media |
 
 ## Motion (`motion/`)
@@ -78,7 +79,7 @@ end-to-end walkthroughs live in the [tutorials](../README.md#learn-by-making).
 | [QR codes and barcodes](output/codes.md) | Generated codes |
 | [Linked documents](output/linked-documents.md) | Reusing one document inside another |
 | [Merch mockups and print-ready art](output/merch-mockups.md) | Tees, hoodies, totes, stickers and pins with print areas, finishes and separations |
-| [Data merge and print imposition](output/imposition.md) | Variable data and print sheets |
+| [Data merge and print imposition](output/imposition.md) | Variable data and print sheets; saddle-stitch booklet spreads |
 | [Marketing builds](output/marketing-builds.md) | Deck legibility profiles and image downsampling |
 | [Accessibility](output/accessibility.md) | Alt text, contrast and reading order |
 
@@ -91,4 +92,8 @@ end-to-end walkthroughs live in the [tutorials](../README.md#learn-by-making).
 | [Check designs in CI](automation/ci.md) | The GitHub Action and local checks |
 | [Script Vixl from Python](automation/python-scripting.md) | Batch generation from a script: reruns, return values, in-memory images, saving masters |
 | [Localization](automation/localization.md) | Locale tables and strings CSVs, the locale check matrix and localized variants |
+| [400 localized variants from a CSV](automation/batch-localized-variants.md) | The job start to finish: 80 rows in five languages, checked per language and per row, with measured time |
+| [A weekly social set from a data feed](automation/weekly-social-set.md) | A CSV your script rewrites each week, three sizes, only changed rows rendered, held posts named |
+| [A print run with proofs and sign-off](automation/print-run-sign-off.md) | Merge and impose, soft proof, proof page, recorded approval and a package for the printer |
+| [Run Vixl as a service](automation/run-as-a-service.md) | The container image and `vixl host`: volume, token, limits, health check, clients and what not to expose |
 | [Creative tools and collaborative projects](automation/studio.md) | Review, custom tests and branch documents |

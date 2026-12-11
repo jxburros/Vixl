@@ -635,7 +635,8 @@ ACTION_FIELDS = {
                                "interrupted edit to roll back."}},
     "check-all": {
         "documents": {**DOCUMENTS, "description": "Globs or paths of documents to check (default **/*.vixl when no "
-                      "group is given)."},
+                      "group is given). A path or glob that names a PDF, SVG, PNG, JPEG, WebP, TIFF or PPTX "
+                      "(\"exports/**/*.pdf\") checks those files against spec, with design checks."},
         "group": {"type": "string", "description": "Check this project group's members, with the group checks."},
         "checks": {"type": "array", "items": STR, "description": "vixl_check names (default the standard checks)."},
         "suite": {"type": ["object", "string"], "description": "A check suite (object, or a workspace .json file) run "
@@ -652,6 +653,13 @@ ACTION_FIELDS = {
                     "its fail_on is the default level."},
         "waivers": {"type": "boolean", "default": True, "description": "Apply each document's layer, document and "
                     "workspace waivers (false reports every finding as if there were none)."},
+        "spec": {"type": ["string", "object"], "description": "For files Vixl did not make among documents (PDF, SVG, "
+                 "image, PowerPoint): the delivery spec and design profile to check them against, a preset name "
+                 "(vixl check-file --list) or inline fields. Default: the default preset."},
+        "design": {"type": "boolean", "default": True, "description": "Design-check those files as well: their PDF "
+                   "or SVG content is read as elements and checked for contrast, text size, safe area and bleed."},
+        "design_only": {"type": "boolean", "default": False, "description": "Check only the design of those files, "
+                        "not the spec's delivery fields (a source SVG checked against a raster profile)."},
         "workers": {"type": "integer", "minimum": 1, "maximum": 8, "description": "Documents checked in parallel "
                     "(default up to 4)."},
         "changed_since": {"type": "string", "description": "Only documents changed (or untracked) since this git "

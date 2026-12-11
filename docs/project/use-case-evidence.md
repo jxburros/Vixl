@@ -14,6 +14,7 @@ estimated throughout.
 | **M:T01…T16** | Measured: Vixl lane of the [tool comparison](https://github.com/jxburros/VixlExamples/blob/main/eval-results/2026-10-06-vixl-0.20-tool-comparison.md) on 0.20.0, round 1 (all tool calls, including reads and file checks; median-style single runs). **R2** marks the round-2 revision of the same brief. |
 | **M:eval:name** | Measured: live agent run of [`evals/tasks/name.json`](../../evals/tasks) on 0.18.0 ([results](https://github.com/jxburros/VixlExamples/blob/main/eval-results/2026-10-05-full-evaluation.md)). Counts are Vixl calls only, so add 1–3 for file reads. |
 | **M:X01…X10** | Measured: [exploration](https://github.com/jxburros/VixlExamples/blob/main/explorations/README.md) build script on 0.21.0. The time is the *script's* run time; writing such a script by hand is T5. |
+| **M:guide** | Measured: the commands of the row's linked guide, run once on 0.36.1 on a shared 4-core Linux container. Counts are CLI commands and the time is machine time, not an agent session. |
 | **E** | Estimate from the operations involved and the nearest measured case. Replace with a measurement when you have one. |
 
 ## Measured rows
@@ -37,6 +38,9 @@ estimated throughout.
 | SOC-04 | T1 · Quick | M:eval:template-creation |
 | MOT-01 | T1 · Quick | M:eval:timeline-motion |
 | PRD-01 | T1 · Quick | M:eval:variable-variants |
+| PRD-66 | T1 · Quick | M:guide (80 rows × 5 languages: 400 PNGs in 79 s, 75 s of it rendering) |
+| PRD-67 | T1 · Quick | M:guide (5 rows × 3 sizes: first sync 6.3 s; through `vixl watch --once`, a new week 4.4 s and one corrected row 2.7 s) |
+| PRD-68 | T1 · Quick | M:guide (5 rows: every command about 1 s or less; the reviewer's time is not measured) |
 | QA-11 | T1 · Quick | M:eval:workflow-checked-edit |
 | ILL-20 | T2 · Standard | M:T01 |
 | SOC-30 | T2 · Standard | M:T02 |

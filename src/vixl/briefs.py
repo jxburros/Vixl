@@ -543,7 +543,7 @@ def tests(kind):
             "attach": {"workflow": "suite-use", "request": {"name": starter}},
             "rules_to_adapt": rules,
             "add_with": {"type": "suite-set", "name": "brief", "suite": {"rules": rules}},
-            "run": "vixl_apply(check=true, suites=true) while building; vixl_apply(workflow='check', "
+            "run": "vixl_apply(check=true, suites=true, preview=true) while building; vixl_apply(workflow='check', "
                    "request={suite: NAME}) before vixl_render",
             "read": "vixl_reference('testing')"}
 
@@ -610,9 +610,122 @@ CONTAINERS_FOR = {
 }
 
 
-def starting_points(kind):
-    """What a guide names so the first call needs no further lookup: the containers that suit ``kind``, its layouts
-    and a ``create=`` object for vixl_apply (path, the first recommended size, the purpose and the first layout)."""
+FIRST_BUILD_OPERATIONS = 6  # operations whose fields a guide carries; the rest are named
+FIRST_BUILD_CRAFT = 3  # guidance texts a guide quotes
+CRAFT_TEXT = 500  # characters of each
+# What a kind's first export usually is; the extension picks the format.
+EXPORT_SUFFIX = {"document": "pdf", "stationery": "pdf", "form": "pdf", "slides": "pptx", "logo": "svg", "animation": "gif"}
+
+
+def _cut(text, limit):
+    """``text`` up to its last whole sentence within ``limit`` characters."""
+    return text if len(text) <= limit else text[:limit].rsplit(". ", 1)[0] + "."
+
+
+def layout_fields(name):
+    """What a layout needs filled: each slot that shows as a blank when left out, with its hint; the slots it
+    places only when given (``optional``; some replace another slot, so fill ``slots`` first); the optional
+    slots it also reads and the options a sparse apply rolls (``vixl_reference('layouts', name=NAME)`` adds
+    principles, examples and sizes)."""
+    from .layouts import DIRECTION_OPTIONS, describe
+
+    item = describe(name)
+    optional = {slot: spec["hint"] for slot, spec in item["slots"].items() if not spec["blank_if_unfilled"]}
+    return {"name": name,
+            "slots": {slot: spec["hint"] for slot, spec in item["slots"].items() if slot not in optional},
+            **({"optional": optional} if optional else {}),
+            **({"also_accepts": item["also_accepts"]} if item.get("also_accepts") else {}),
+            "rolled_unless_given": ["seed", *DIRECTION_OPTIONS]}
+
+
+def first_build(kind, create, workspace=None):
+    """What a first build of ``kind`` needs beyond the names, so one guide replaces the lookups that used to follow
+    it: the calls of the loop, the canvas of the create object, the first layout's slots, the fields of the
+    kind's main operations, the opening of its craft guidance, the checks that run and the export call. Composed
+    from the layout, size, schema, guidance and check registries; nothing here is a second copy."""
+    from .checks import CHECKS
+    from .resources import catalog
+    from .schema_docs import operation_variant, schema_signature
+
+    item = KINDS[kind]
+    layout = (create.get("layout") or {}).get("name")
+    path = f"{kind}.{EXPORT_SUFFIX.get(kind, 'png')}"
+    result = {"loop": [
+        "vixl_apply(create=<create>, operations=[…], preview=true): one atomic call creates the document"
+        + (", lays out the copy (put every slot of first_build.layout in create.layout)" if layout else "")
+        + ", runs the operations and the checks and returns a preview; create also takes look, style, suites and "
+          "font_pairing.",
+        "Then one call per round: vixl_apply(operations=[…], check=true, preview=true) edits, checks and shows the "
+        "result; fix what the 'fix' findings name until none remain.",
+        f"vixl_export(path={path!r}); the extension picks the format (png, pdf, svg, pptx, psd …).",
+    ]}
+    if create.get("size"):
+        from .sizes import resolve
+
+        size = resolve(create["size"])
+        result["canvas"] = {key: size[key] for key in ("width", "height", "safe", "dpi") if size.get(key)}
+    if layout:
+        result["layout"] = layout_fields(layout)
+    names = item["operations"]
+    fields = {}
+    for name in names[:FIRST_BUILD_OPERATIONS]:
+        variant = operation_variant(name)
+        if variant is not None:
+            fields[name] = schema_signature(variant)
+    result["operations"] = fields
+    result["more"] = ("vixl_reference('operations', name=[…]) has descriptions, constraints and examples"
+                      + (f", and the fields of {', '.join(names[FIRST_BUILD_OPERATIONS:])}"
+                         if names[FIRST_BUILD_OPERATIONS:] else ""))
+    texts = catalog("guidance", workspace=workspace)
+    # Guidance named like the kind is already inline as ``principles``.
+    quoted = [name for name in item.get("guidance", []) if name != kind and name in texts][:FIRST_BUILD_CRAFT]
+    if quoted:
+        result["craft"] = {name: _cut(texts[name], CRAFT_TEXT) for name in quoted}
+    result["checks"] = {"run_by_check": list(CHECKS), "suite": TESTS[kind][0],
+                        "read": "check.by_action in the result: repair what 'fix' lists; 'review' is a judgement call"}
+    return result
+
+
+OTHER_LAYOUTS = 4  # alternatives a new document's starting layout names
+
+
+def starting_layout(defaults, canvas):
+    """The layout a document created for a purpose starts from, so nothing is looked up between create and the
+    first batch: the rolled layout with the slots to fill, the choices a sparse layout-apply inherits from the
+    document, the margin and safe area in pixels, a few other layouts the purpose prefers and the next call.
+    None without a purpose (given, or implied by a named size) or without a rolled layout (house_style off)."""
+    from .house_style import profile
+    from .layouts import LAYOUTS
+
+    purpose = (defaults or {}).get("purpose")
+    direction = (defaults or {}).get("direction") or {}
+    name = direction.get("layout")
+    if not purpose or name not in LAYOUTS:
+        return None
+    fields = layout_fields(name)
+    item = profile(purpose)
+    preferred = item.get("layouts", {}).get("prefer", [])
+    kind = purpose if purpose in KINDS else next((kind for kind in item.get("kinds", []) if kind in KINDS), purpose)
+    block = {"layout": name, **{key: fields[key] for key in ("slots", "optional", "also_accepts") if key in fields}}
+    block["rolled"] = {key: direction[key] for key in ("palette", "mode", "type_scale", "density", "align")
+                       if direction.get(key) is not None}
+    if isinstance(direction.get("margin"), (int, float)):
+        block["margin"] = round(min(canvas["width"], canvas["height"]) * direction["margin"])
+    if canvas.get("safe"):
+        block["safe_area"] = canvas["safe"]
+    others = [other for other in preferred if other != name and other in LAYOUTS][:OTHER_LAYOUTS]
+    if others:
+        block["other_layouts"] = others
+    block["next"] = (f"vixl_apply(operations=[{{type: 'layout-apply', name: {name!r}, <slot>: …}}], check=true, "
+                     "preview=true) lays out the copy with the rolled choices, checks and previews; "
+                     f"vixl_reference({kind!r}) has operation fields and craft notes")
+    return block
+
+
+def starting_points(kind, workspace=None):
+    """What a guide names so the first call needs no further lookup: the containers that suit ``kind``, a
+    ``create=`` object for vixl_apply (path, the first recommended size, the purpose and the first layout) and
+    ``first_build``, the loop with the layout slots, operation fields, craft notes, checks and export call."""
     from .house_style import purpose_for
 
     item = KINDS[kind]
@@ -626,11 +739,9 @@ def starting_points(kind):
         create["layout"] = {"name": item["layouts"][0]}
     return {
         "containers": list(CONTAINERS_FOR.get(kind, [])),
+        "containers_with": "{type: container-place, name, resource: NAME, variables: {slot: value}}",
         "create": create,
-        "create_with": "vixl_apply(create=<create>, operations=[…], check=true): one atomic call creates the document, "
-                       "applies the layout (fill its slots: vixl_reference('layouts', name=NAME)), style and look, "
-                       "then the operations; containers go in as {type: container-place, name, resource: NAME, "
-                       "variables: {slot: value}}.",
+        "first_build": first_build(kind, create, workspace),
     }
 
 
@@ -668,7 +779,7 @@ def _directed(result, kind, seed, variety, workspace, moods=None):
                     "the variety level to roll bolder tiers.",
             **notes,
         }
-    result.update(starting_points(kind))
+    result.update(starting_points(kind, workspace))
     return result
 
 

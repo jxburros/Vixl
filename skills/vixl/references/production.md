@@ -106,6 +106,11 @@ Full reference: [production workflows](https://github.com/jxburros/Vixl/blob/mai
    imposes a template and a CSV on print sheets: a vector-text PDF (selectable text) and/or an editable sheet `.vixl` of live
    `link` layers. Run it with `dry_run` first: the report names missing/unknown columns, overflowing text, tofu glyphs and the
    grid. `{"rerun": "sheet.vixl"}` repeats it after the data changes. See `docs/guides/output/imposition.md`.
+    Saddle-stitched booklet: `vixl_apply(workflow='booklet-impose', request={source, output, sheet_document, creep, flip, blanks,
+   fold_marks, pages, sheet}, document=)` puts a multi-page document's reader-order pages on printer spreads (sheet k: front
+   N-2k | 2k+1, back 2k+2 | N-2k-1), two PDF pages per sheet. `dry_run` returns the `plan` and `blank_pages` (a count that is
+   not a multiple of four is padded; `blanks: 'before-last'` keeps the back cover last). No bleed at the fold; `creep` shifts
+   inner sheets toward it; `flip: 'long'` rotates the backs for long-edge duplex. CLI: `vixl booklet`.
     A printer's own template: `vixl_apply(workflow='guides-import', request={source: 'template.png'})` lists the line
    colours (and a PSD's layers and ruler guides); with `colors: {'#00a651': 'safe', '#ed1c24': 'keep-out', '#00aeef': 'fold',
    '#ff00ff': 'trim'}` (PSD also `layers: {NAME: role}`, `ruler_guides: 'fold'`) it writes role guides `safe-1`, `safe-2`,
@@ -134,9 +139,10 @@ Full reference: [production workflows](https://github.com/jxburros/Vixl/blob/mai
    `vixl_check` findings; `before` (another file, or a revision such as `previous`) adds a diff; `decisions: true` adds
    approve/reject and a button that downloads `<page>-decisions.json`, which the reviewer sends back. `vixl diff A B
    --out d.png` gives the same pixel diff on the command line.
-   Many documents at once: `vixl_apply(workflow='check-all', request={documents?: [globs], group?, profile?, fail_on?, waivers?,
+   Many documents at once: `vixl_apply(workflow='check-all', request={documents?: [globs], group?, profile?, fail_on?, waivers?, spec?, design?,
    changed_since?, since_last?, outputs?: {json|markdown|junit|sarif|github|proof: path}})` (CLI `vixl check --all GLOB`
-   or `--group NAME`, `--profile final`) checks them in parallel (findings plus attached suites, or the profile's
+   or `--group NAME`, `--profile final`; a glob naming PDF, SVG or image files checks those against `spec`, a
+   delivery preset, with design checks by page and element unless `design: false`) checks them in parallel (findings plus attached suites, or the profile's
    checks and suites; group consistency on a group; each document's waivers apply) into one report: `status` per
    document, `totals`, `failing` at `fail_on` (error|warning|fix|review|never; default the profile's level, else
    error) and `passed`. Every run is

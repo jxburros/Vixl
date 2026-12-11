@@ -152,13 +152,17 @@ Each copy is an editable `.vixl`; run the same `render --data` on it. Review ext
 
 ## Beyond a CSV and a folder
 
+- **The same card in several languages:** [400 localized variants from a CSV](batch-localized-variants.md).
+- **A feed that changes every week:** [a weekly social set from a data feed](weekly-social-set.md).
 - **Named outputs, several formats, a colour matrix, held failures:** the `run` workflow takes rows, artboards and
   variation axes in one spec and writes a `production.json` report ([variant production](production.md#variant-production-and-draftfinal)).
 - **A price list that changes:** `data-sync` re-renders only the documents whose rows changed.
 - **A delivery zip with checksums and a proof page:** [delivery packages](production.md#delivery-packages).
-- **Sheets of cards, badges or labels for print:** [imposition and merge](../output/imposition.md).
+- **Sheets of cards, badges or labels for print:** [imposition and merge](../output/imposition.md), and
+  [a print run with proofs and sign-off](print-run-sign-off.md) for the whole job.
 - **An HTTP endpoint inside your own app:** `vixl serve` and `vixl host` expose the same operations over REST
-  ([interfaces](../../reference/interfaces.md)), and `vixl mcp` gives them to an agent.
+  ([interfaces](../../reference/interfaces.md), [run Vixl as a service](run-as-a-service.md)), and `vixl mcp` gives
+  them to an agent.
 - **Pull requests:** check documents in CI with the [GitHub Action](ci.md).
 
 ## What you take on, and what you get

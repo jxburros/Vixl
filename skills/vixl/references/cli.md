@@ -256,6 +256,7 @@ vixl assert layer.logo.bounds within canvas
 vixl assert text.title.font-size '>=' 48
 vixl diff before.vixl after.png [--out diff.png] [--mode diff|side-by-side] [--threshold 8] [--max-fraction 0.01]
 vixl check-file FILE [--spec print-letter-bleed|instagram-feed|web-banner|JSON] [--document DOC.vixl] [--list]
+vixl check-file FILE --design | --profile print-letter-bleed|instagram-feed|accessible-deck [--design-only] [--page N]
 ```
 
 All accept `--artboard NAME` / `--comp NAME` where relevant. `--check` (spacing), `check --strict`
@@ -265,7 +266,11 @@ document: it compares two `.vixl` documents or images (PNG, JPEG, WEBP, TIFF, SV
 self-contained (no external `href`/`url()`, no DOCTYPE) and within the pixel limit, as for SVG appearance import.
 `check-file` reads an exported file back (PDF boxes, embedded fonts, colour, ink and forms; raster size, dpi, ICC,
 alpha and bytes; PowerPoint text and charts; HTML/SVG external URLs) and checks it against a delivery spec preset or
-inline JSON fields; it exits nonzero when a finding must be fixed (`--list` names the presets).
+inline JSON fields; it exits nonzero when a finding must be fixed (`--list` names the presets and what each checks).
+With `--design` (or `--profile NAME`, a preset's delivery fields and design rules together) it also reads a PDF, SVG
+or Figma file JSON from any tool as elements and checks contrast, smallest text size, safe area and text in the
+bleed, reporting by page and element; a PNG, JPEG or PPTX is reported as not measured. `vixl check --all
+"exports/**/*.pdf" --spec NAME` does the same for many files in one report.
 
 ## Output
 

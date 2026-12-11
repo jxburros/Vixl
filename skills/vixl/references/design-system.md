@@ -25,11 +25,10 @@ Print sizes record `dpi`, `bleed` and `safe` (pixels) on the canvas and create g
 When asked for "a poster", "a post for X", "a logo for Y" with free rein, apply a layout first and refine it. Layouts encode principles (focal point, grid, thirds, golden section, reading pattern) and choose among sound variations by seed, so results are structured without all looking alike.
 
 ```text
-vixl_reference('layouts')                                     # names, principles, best_for, content keys
+vixl_reference('poster')                                      # one response: create object, layout slots, operation fields
 vixl_apply(operations=[{"type":"layout-apply","name":"event-poster",
   "title":"Night Market","label":"Sat · June 21","body":"6 pm – 11 pm\nRiverside Park","cta":"RSVP",
-  "palette":"sunset","seed":4}])
-vixl_check() ; vixl_render()
+  "palette":"sunset","seed":4}], check=true, preview=true)    # lays out, checks and shows the result in one call
 ```
 
 - Pick by medium: `hero-statement`, `split-screen`, `rule-of-thirds`, `asymmetric-balance` (social, posters); `editorial-grid`, `f-pattern`, `letterhead`, `framed` (documents); `banner`, `z-pattern` (wide ads); `story-vertical` (9:16); `thumbnail-bold` (YouTube); `slide-title`, `slide-content`; `logo-horizontal`, `logo-stacked`, `emblem`, `monogram`, `app-icon` (identity); `price-list`, `event-poster`, `product-card`, `big-number`, `quote-card`, `bento-grid`, `typographic-poster`, `minimal-mark`, `photo-caption`, `diagonal-band`, `golden-section`, `centered-axis`; `meme-top-bottom`, `meme-caption-above`, `meme-comparison`, `meme-labelled`, `meme-reaction`, `meme-four-panel` (memes: `image` or `images`, one asset per panel; bring your own pictures); quieter compositions `calm-cover`, `quiet-editorial`, `inset-editorial`, `offset-column`, `right-margin`, `open-letter`, `centered-note`, `centered-rule`, `asymmetric-note`, `balanced-announcement`, `modern-bulletin`, `quiet-invitation`, `soft-panel`, `wide-statement`, `gallery-label`, `business-card` (53 in all; `vixl_reference('layouts')` has each one's `best_for` and recommended `sizes`, the named sizes it is tested at with its example copy).
@@ -83,7 +82,7 @@ Contrast rules the checks enforce: body text ≥ 4.5:1; large text (24 px, or 18
 vixl_export(path="flyer.pdf", color_space="cmyk", ink_limit=300)                 # GCR separation
 vixl_export(path="flyer.pdf", color_space="cmyk", icc_profile="profiles/press.icc")  # printer profile
 vixl_render(proof=true)                                                       # soft proof
-vixl_check(checks=["print"])                # ink coverage, low ppi images, < 6 pt type, live area, bleed
+vixl_check(checks=["print"])                # ink coverage, low ppi images, < 6 pt type, live area, bleed, dielines
 vixl_export(path="favicon.ico", icon_sizes=[16, 32, 48])
 vixl_export(kind='icons', path="icons", icon_set="all")   # web/apple/android/windows sets + manifest
 ```

@@ -87,6 +87,9 @@ Linked:    link FILE.vixl [--name N] [--width W] [--fit fill|fit|stretch] [--pos
 Merge:    merge [TEMPLATE.vixl] --data rows.csv --out sheets.pdf [--sheet-document sheets.vixl] [--size letter] [--cols 2 --rows 3]
            [--gutter 0.125] [--margin 0.5] [--bleed template|0.125] [--no-crop-marks] [--registration] [--slug TEXT] [--copies N]
            [--dry-run] [--skip-invalid] [--unknown warn|error|ignore] [--replace], merge --rerun sheets.vixl [--data new.csv]
+Booklet:   booklet [SOURCE.vixl] --out booklet.pdf [--sheet-document sheets.vixl] [--pages 1-8] [--creep 0.03] [--flip short|long]
+           [--blanks end|before-last] [--no-fold-marks] [--size tabloid] [--margin 0.5] [--bleed template|0.125] [--no-crop-marks]
+           [--registration] [--slug TEXT] [--dry-run] [--replace] (saddle stitch: reader pages onto printer spreads)
 Measure:   info, sample X Y, histogram [--region X Y W H], info --target TEXT,
            spacing --targets A B C --axis vertical [--expected N] [--tolerance N] [--check],
            spacing --around BODY --before HEADER --after FOOTER,
@@ -378,6 +381,9 @@ def output_options(args, command):
     p.add_argument("--fillable", action="store_true", help="PDF with fillable form fields")
     p.add_argument("--tagged", action="store_true",
                    help="PDF with a structure tree (headings, paragraphs and figures in reading order) for screen readers")
+    p.add_argument("--dielines", choices=["include", "exclude", "only"],
+                   help="Dieline layers (cut, fold, perf) in PDF, SVG and image exports: include (default), exclude "
+                        "(artwork alone) or only (the die drawing alone)")
     p.add_argument("--psd-text", choices=["editable", "pixels"], help="PSD: text as pixel layers only (default), "
                    "or plain text also as editable type layers")
     p.add_argument("--fill-mode", choices=["flatten", "editable"], default="flatten",
@@ -567,6 +573,9 @@ def _dispatch(argv):
     if cmd == "merge":
         from .plugins.imposition.imposition import cli as merge_cli
         return merge_cli(args, options, limits), options.json
+    if cmd == "booklet":
+        from .plugins.imposition.imposition import booklet_cli
+        return booklet_cli(args, options, limits), options.json
     if cmd == "package":
         from .plugins.workspace_qa.package import cli as package_cli
         return package_cli(args, options, limits), options.json
@@ -1387,6 +1396,7 @@ def project_command(project, cmd, args, *, detail="compact"):
             pdf_content=a.pdf_content,
             tagged=a.tagged,
             psd_text=a.psd_text,
+            **({"dielines": a.dielines} if a.dielines else {}),
             presenter=presenter_options(a),
             title=a.title,
             max_bytes=a.max_bytes,

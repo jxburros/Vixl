@@ -233,10 +233,10 @@ class Exporter:
         if inside:
             centre = native_stroke_box(layer, pad) if shape in ROUNDED_BOXES else inside_centre_line(layer, pad)
         if styled or (inside and centre is None):
-            for path, color in primitives(layer, self.project):
-                fill, alpha = paint(color, self.project.state)
-                if path and getattr(color, "gradient", None):
-                    fill, alpha = self.gradient(color.gradient, (0, 0, sw, sh)), 1
+            for path, ink in primitives(layer, self.project):
+                fill, alpha = paint(ink, self.project.state)
+                if path and getattr(ink, "gradient", None):
+                    fill, alpha = self.gradient(ink.gradient, (0, 0, sw, sh)), 1
                 if path and alpha:
                     node(parent, "path", d=path, fill=fill, fill_opacity=alpha)
             return
@@ -507,6 +507,7 @@ class Exporter:
             and vector_overlay(layer, self.project.state)
         )
         group = ET.Element(f"{{{NS}}}g", {"opacity": str(layer["opacity"]), "data-layer": layer["name"],
+                                         **({"data-vixl-dieline": layer["dieline"]} if layer.get("dieline") else {}),
                                          **self.identity(layer)})
         geometry = node(group, "g", transform=self.transform(layer, b))
         self.describe(group, layer)

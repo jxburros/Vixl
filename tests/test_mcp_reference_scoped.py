@@ -206,7 +206,7 @@ def test_guide_names_containers_layouts_and_a_create_object(reference):
     assert "cta" in poster["containers"] and poster["layouts"]
     assert poster["create"]["size"] == KINDS["poster"]["sizes"][0]
     assert poster["create"]["layout"]["name"] == KINDS["poster"]["layouts"][0]
-    assert poster["create"]["path"].endswith(".vixl") and "vixl_apply(create=" in poster["create_with"]
+    assert poster["create"]["path"].endswith(".vixl") and "vixl_apply(create=" in poster["first_build"]["loop"][0]
     social = reference(topic="social-card")
     assert "stat" in social["containers"] and social["create"]["purpose"] == "social"
 

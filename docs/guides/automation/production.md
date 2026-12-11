@@ -10,6 +10,11 @@ Run `python examples/build_production_demo.py --output examples/output/productio
 for a complete offline example with a six-image campaign, an animated WebP, a shot
 sequence and a reusable library component.
 
+Three jobs are written up start to finish, with what to check and what they cost:
+[400 localized variants from a CSV](batch-localized-variants.md),
+[a weekly social set from a data feed](weekly-social-set.md) and
+[a print run with proofs and sign-off](print-run-sign-off.md).
+
 ## Interfaces
 
 Canonical operations work through `Project.apply`, `vixl apply`, REST `/operations`,
@@ -522,7 +527,8 @@ rerendering that one variant. Old output versions are retained.
 `guides-import` reads a printer's template (PNG or PSD) into role guides that the `safe_area` check enforces, and `guide-set-save` keeps them as a reusable guide set; see [a printer's template](../layout/guides.md#a-printers-template-guide-roles).
 
 `merge-impose` merges a template and a CSV into print sheets (n-up, crop marks, bleed) with vector text, validating every row
-first; see [imposition](../output/imposition.md). Variant production fingerprints include the revisions of any documents a design
+first, and `booklet-impose` orders a multi-page document's pages into saddle-stitch printer spreads (signature order, creep,
+fold marks); see [imposition](../output/imposition.md). Variant production fingerprints include the revisions of any documents a design
 [links](../output/linked-documents.md), so a changed source re-renders the variants that use it.
 
 ## Proof pages
@@ -608,6 +614,11 @@ vixl check --all --changed-since origin/main --format sarif --write junit=out/ju
 {"documents": ["designs/**/*.vixl"], "fail_on": "error", "workers": 4, "since_last": true,
  "outputs": {"markdown": "out/checks.md", "sarif": "out/vixl.sarif", "proof": "out/checks.html"}}
 ```
+
+A path or glob that names a PDF, SVG, PNG, JPEG, WebP, TIFF or PPTX file (`"exports/**/*.pdf"`) checks files Vixl
+did not make: each against the delivery `spec` (`--spec`, default the `default` preset) and, unless `design` is
+false (`--no-design`), the [design checks for outside files](../output/exporting.md#design-check-a-file-from-another-tool),
+with findings named by page and element. Check profiles, suites and waivers apply to `.vixl` documents only.
 
 Documents come from `documents` (globs or paths, default `**/*.vixl`; `.vixl-*` folders are skipped), a project
 `group`, or both; `changed_since` keeps only those changed (committed, staged, unstaged or untracked) since a git

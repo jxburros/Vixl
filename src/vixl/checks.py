@@ -885,6 +885,8 @@ def check_design(
                 first, second = drawable[i], drawable[j]
                 if second["id"] in first.get("allow_overlap", []) or first["id"] in second.get("allow_overlap", []):
                     continue
+                if first.get("dieline") or second.get("dieline"):
+                    continue  # A cut or fold line crosses the artwork it is drawn for.
                 decor = [x for x in (first, second) if role(x) == "decoration" and not is_text(x)]
                 if decor:
                     if len(decor) == 1 and any(is_text(x) for x in (first, second)):
@@ -1500,7 +1502,8 @@ def _use_size(candidate, use, texts, resolved, local_bounds, text_scales, ancest
 
 
 def _print_checks(candidate, c, resolved, local_bounds, bounds, layers, content, texts, text_scales, issue, ink_limit, min_ppi):
-    """Prepress problems: ink coverage, image resolution, tiny type, bleed and live area."""
+    """Prepress problems: ink coverage, image resolution, tiny type, bleed and live area, and dielines
+    (``dieline.check``: bleed past cut lines, dielines that would export as pixels)."""
     from . import colors
 
     finite(ink_limit, "ink_limit", 100, 400)
@@ -1567,6 +1570,9 @@ def _print_checks(candidate, c, resolved, local_bounds, bounds, layers, content,
                     f"{item['name']!r} stops at the trim on the {', '.join(edges)} edge; extend it into the {bleed}px bleed",
                     [item],
                 )
+    from .dieline import check as dieline_check
+
+    dieline_check(candidate, issue)
 
 
 def effective_ppi(project, layer, box, dpi):
