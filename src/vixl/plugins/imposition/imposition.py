@@ -73,8 +73,9 @@ FIELD_TYPES = {
 }
 
 
-def sheet_spec(spec):
-    """A validated sheet spec with defaults filled in. Errors name the offending key."""
+def sheet_spec(spec, slug_fields=SLUG_FIELDS):
+    """A validated sheet spec with defaults filled in. Errors name the offending key. ``slug_fields`` are the
+    names the slug text may use."""
     require(spec is None or isinstance(spec, dict), "sheet must be an object", field="sheet")
     spec = dict(spec or {})
     unknown = sorted(set(spec) - set(SHEET_KEYS))
@@ -120,9 +121,9 @@ def sheet_spec(spec):
             field="sheet.slug")
     if slug:
         try:
-            slug.format_map({key: 0 for key in SLUG_FIELDS})
+            slug.format_map({key: 0 for key in slug_fields})
         except (KeyError, IndexError, ValueError) as exc:
-            raise VixlError("invalid_request", f"slug can use {', '.join('{' + key + '}' for key in SLUG_FIELDS)}: {exc!r}",
+            raise VixlError("invalid_request", f"slug can use {', '.join('{' + key + '}' for key in slug_fields)}: {exc!r}",
                             field="sheet.slug") from exc
     require(spec.setdefault("order", "rows") in ("rows", "columns"), "order must be rows or columns", field="sheet.order")
     require(spec.setdefault("align", "center") in ("center", "top-left"), "align must be center or top-left",
@@ -155,12 +156,12 @@ def _edges(value):
     return [finite(v, "margin", 0, 10000) for v in edges]
 
 
-def layout(canvas, spec):
+def layout(canvas, spec, slug_fields=SLUG_FIELDS):
     """The grid, in sheet pixels (floats): the page, the template's trim and bleed, the grid and its origin and
     the mark geometry. ``unit`` is the unit the spec's lengths use. Raises when the spec does not fit."""
     from ...sizes import UNIT_INCHES, resolve, to_pixels
 
-    spec = sheet_spec(spec)
+    spec = sheet_spec(spec, slug_fields)
     dpi = spec["dpi"]
     if "width" in spec:
         unit, size = spec["unit"], None
@@ -491,25 +492,14 @@ def build_sheet(session, plan, items, source, revision, size, page, artboard, pa
     ``items`` is [(row number, copy number, variables)]. With ``path`` (where the sheet document will be saved)
     the cells store the template relative to that folder when it lies inside it."""
     from ...links import stored_source
-    from ...pages import empty_content, put_content, set_builtins
     from ...pages import MAX_PAGES as PAGE_LIMIT
-    from ...project import Project
-    from ...render import text_metrics
 
     spec = plan["spec"]
     sheets = max(1, math.ceil(len(items) / plan["per_page"]))
     require(sheets <= min(MAX_PAGES, PAGE_LIMIT), f"{len(items)} copies need {sheets} sheets; at most "
             f"{min(MAX_PAGES, PAGE_LIMIT)} are supported", "resource_limit", field="rows")
-    project = Project(plan["page"][0], plan["page"][1], spec["background"], limits=session.limits)
-    project._workspace = session.workspace
-    if path is not None:
-        project.path = Path(path).resolve()
+    project = sheet_project(session, plan, path)
     cell_source = stored_source(project, session.resolve(source))
-    canvas = project.state["canvas"]
-    canvas["dpi"] = plan["dpi"]
-    canvas["physical"] = {"width": plan["page_unit"][0], "height": plan["page_unit"][1], "unit": plan["unit"], "bleed": 0}
-    if plan["size"]:
-        canvas["size"] = plan["size"]
     by_sheet = {}
     for (sheet, col, row), item in zip(slots(plan, len(items)), items):
         by_sheet.setdefault(sheet, []).append((col, row, item))
@@ -531,48 +521,106 @@ def build_sheet(session, plan, items, source, revision, size, page, artboard, pa
             layers.append(layer)
         used_cols = max((col for col, _, _ in entries), default=0) + 1
         used_rows = max((row for _, row, _ in entries), default=0) + 1
-        for name, kind, x, y, w, h in mark_shapes(plan, used_cols, used_rows):
-            if kind == "target":
-                layer = new_layer(name, "shape", w, h, shape="ellipse", fill="transparent", stroke="#000000",
-                                  stroke_width=plan["marks"]["weight"])
-            else:
-                layer = new_layer(name, "solid", w, h, fill="#000000")
-            layer["x"], layer["y"] = x, y
-            layers.append(layer)
+        layers += mark_layers(plan, mark_shapes(plan, used_cols, used_rows))
         if spec["slug"]:
             numbers = [entry[2][0] for entry in entries]
-            text = spec["slug"].format_map({"template": Path(source).stem, "page": sheet + 1, "pages": sheets,
-                                            "first": min(numbers, default=0), "last": max(numbers, default=0),
-                                            "count": len(entries), "rows": len(items)})
-            layer = new_layer("slug", "text", 1, 1, text=text, font=PROOFING_FONT, size=max(1, round(plan["marks"]["slug_px"])),
-                              color="#000000", align="left", spacing=4, auto_size=True)
-            layer["width"], layer["height"], _ = text_metrics(project, layer)
-            layer["x"], layer["y"] = round(plan["origin"][0]), round(plan["page"][1] - layer["height"] - 3 * plan["dpi"] / 72)
-            below = plan["origin"][1] + plan["grid"][1] + (plan["marks"]["need"] if plan["marks"]["crop"] else 0)
-            require(layer["y"] >= below - 0.5, "There is no room for the slug text below the grid; raise margin or use fewer "
-                    "rows", field="sheet.slug")
-            layers.append(layer)
+            layers.append(slug_layer(project, plan, spec["slug"].format_map(
+                {"template": Path(source).stem, "page": sheet + 1, "pages": sheets, "first": min(numbers, default=0),
+                 "last": max(numbers, default=0), "count": len(entries), "rows": len(items)})))
         require(len(layers) <= project.limits.max_layers, f"Sheet {sheet + 1} needs {len(layers)} layers, over the "
                 f"{project.limits.max_layers} layer limit; use larger items or turn off the marks", "resource_limit")
-        content = {**empty_content(), "layers": layers, "active_layer": layers[-1]["id"] if layers else None}
-        records.append(({"id": uid("pg"), "name": f"sheet-{sheet + 1}"}, content))
+        records.append((f"sheet-{sheet + 1}", layers))
+    return set_sheets(project, records)
+
+
+def sheet_project(session, plan, path=None):
+    """An empty sheet document of the plan's paper size. With ``path`` (where it will be saved) links store their
+    source relative to that folder when it lies inside it."""
+    from ...project import Project
+
+    project = Project(plan["page"][0], plan["page"][1], plan["spec"]["background"], limits=session.limits)
+    project._workspace = session.workspace
+    if path is not None:
+        project.path = Path(path).resolve()
+    canvas = project.state["canvas"]
+    canvas["dpi"] = plan["dpi"]
+    canvas["physical"] = {"width": plan["page_unit"][0], "height": plan["page_unit"][1], "unit": plan["unit"], "bleed": 0}
+    if plan["size"]:
+        canvas["size"] = plan["size"]
+    return project
+
+
+def mark_layers(plan, shapes):
+    """Layers for ``mark_shapes`` entries: black bars and registration rings."""
+    layers = []
+    for name, kind, x, y, w, h in shapes:
+        if kind == "target":
+            layer = new_layer(name, "shape", w, h, shape="ellipse", fill="transparent", stroke="#000000",
+                              stroke_width=plan["marks"]["weight"])
+        else:
+            layer = new_layer(name, "solid", w, h, fill="#000000")
+        layer["x"], layer["y"] = x, y
+        layers.append(layer)
+    return layers
+
+
+def slug_layer(project, plan, text):
+    """The slug text layer in the bottom margin, under the grid's left edge."""
+    from ...render import text_metrics
+
+    layer = new_layer("slug", "text", 1, 1, text=text, font=PROOFING_FONT, size=max(1, round(plan["marks"]["slug_px"])),
+                      color="#000000", align="left", spacing=4, auto_size=True)
+    layer["width"], layer["height"], _ = text_metrics(project, layer)
+    layer["x"], layer["y"] = round(plan["origin"][0]), round(plan["page"][1] - layer["height"] - 3 * plan["dpi"] / 72)
+    below = plan["origin"][1] + plan["grid"][1] + (plan["marks"]["need"] if plan["marks"]["crop"] else 0)
+    require(layer["y"] >= below - 0.5, "There is no room for the slug text below the grid; raise margin or use fewer "
+            "rows", field="sheet.slug")
+    return layer
+
+
+def set_sheets(project, records):
+    """Make ``records`` ([(page name, layers)]) the pages of a sheet document."""
+    from ...pages import empty_content, put_content, set_builtins
+
+    pages = [({"id": uid("pg"), "name": name}, {**empty_content(), "layers": layers,
+                                                 "active_layer": layers[-1]["id"] if layers else None})
+             for name, layers in records]
     state = project.state
-    state["pages"] = [record for record, _ in records]
-    put_content(state, records[0][1])
-    state["page"] = records[0][0]["id"]
-    for record, content in records[1:]:
+    state["pages"] = [record for record, _ in pages]
+    put_content(state, pages[0][1])
+    state["page"] = pages[0][0]["id"]
+    for record, content in pages[1:]:
         record["content"] = content
     set_builtins(state)
     return project
 
 
-def run(session, template, request):
-    """Validate, lay out and write a merge. ``template`` is the loaded template Project: a saved document inside
-    the workspace. Returns the report."""
+def write_outputs(session, sheet, outputs, plan, title, message, replace, report):
+    """Check the sheet document, give it a one-entry history and write the PDF and/or the sheet document,
+    adding the written paths and the PDF's font and fallback counts to ``report``."""
     from ...pdf_export import export_pdf
     from ...production import write_bytes
     from ...validation import check_state
 
+    check_state(sheet, sheet.state)
+    sheet.nodes, sheet.head, sheet._head_state, sheet.branches = {}, None, None, {}
+    sheet._verified = set()
+    sheet._record([], message)
+    if "pdf" in outputs:
+        info = {}
+        data = export_pdf(sheet, None, content="vector", dpi=plan["dpi"], title=title, report=info)
+        report.update(fonts=info["fonts"], raster_fallbacks=info["raster_fallbacks"], bytes=len(data))
+        write_bytes(outputs["pdf"], data, replace=replace)
+        report["output"] = session.relative(outputs["pdf"])
+    if "sheet_document" in outputs:
+        sheet.save(outputs["sheet_document"], overwrite=replace)
+        report["sheet_document"] = session.relative(outputs["sheet_document"])
+    return report
+
+
+def run(session, template, request):
+    """Validate, lay out and write a merge. ``template`` is the loaded template Project: a saved document inside
+    the workspace. Returns the report."""
     require(getattr(template, "path", None) is not None, "The template must be a saved .vixl document", field="template")
     try:
         source = session.relative(Path(template.path).resolve())
@@ -636,21 +684,9 @@ def run(session, template, request):
     sheet = build_sheet(session, plan, expanded, source, check.revision, check.size, request.get("page"), request.get("artboard"),
                         outputs.get("sheet_document"))
     sheet.state["merge"] = _record(request, source, data_source, plan)
-    check_state(sheet, sheet.state)
-    sheet.nodes, sheet.head, sheet._head_state, sheet.branches = {}, None, None, {}
-    sheet._verified = set()
-    sheet._record([], f"Merge {len(valid)} rows of {Path(source).name}")
     report["pages"] = report["layout"]["pages"]
-    if "pdf" in outputs:
-        info = {}
-        data = export_pdf(sheet, None, content="vector", dpi=plan["dpi"], title=f"{Path(source).stem} (merged)", report=info)
-        report.update(fonts=info["fonts"], raster_fallbacks=info["raster_fallbacks"], bytes=len(data))
-        write_bytes(outputs["pdf"], data, replace=request.get("replace", False))
-        report["output"] = session.relative(outputs["pdf"])
-    if "sheet_document" in outputs:
-        sheet.save(outputs["sheet_document"], overwrite=bool(request.get("replace", False)))
-        report["sheet_document"] = session.relative(outputs["sheet_document"])
-    return report
+    return write_outputs(session, sheet, outputs, plan, f"{Path(source).stem} (merged)",
+                         f"Merge {len(valid)} rows of {Path(source).name}", bool(request.get("replace", False)), report)
 
 
 def _outputs(session, request, replace):
@@ -760,6 +796,21 @@ def cli(args, options, limits):
         project = Project.load(path, limits=limits, allow_linked=options.allow_linked)
         project._workspace = Path.cwd()
     return command(project, args, limits)
+
+
+def booklet_cli(args, options, limits):
+    """``vixl booklet [SOURCE.vixl] --out booklet.pdf …``: the workspace is the current folder."""
+    from ... import Project
+    from ...cli import current_path
+    from .booklet import command as booklet_command
+
+    args = list(args)
+    project = None
+    if not any(arg in ("-h", "--help") for arg in args):
+        path = args.pop(0) if args and args[0].endswith(".vixl") else current_path(options.project)
+        project = Project.load(path, limits=limits, allow_linked=options.allow_linked)
+        project._workspace = Path.cwd()
+    return booklet_command(project, args, limits)
 
 
 def command(project, args, limits):

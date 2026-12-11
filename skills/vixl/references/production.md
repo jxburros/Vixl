@@ -106,6 +106,11 @@ Full reference: [production workflows](https://github.com/jxburros/Vixl/blob/mai
    imposes a template and a CSV on print sheets: a vector-text PDF (selectable text) and/or an editable sheet `.vixl` of live
    `link` layers. Run it with `dry_run` first: the report names missing/unknown columns, overflowing text, tofu glyphs and the
    grid. `{"rerun": "sheet.vixl"}` repeats it after the data changes. See `docs/guides/output/imposition.md`.
+    Saddle-stitched booklet: `vixl_apply(workflow='booklet-impose', request={source, output, sheet_document, creep, flip, blanks,
+   fold_marks, pages, sheet}, document=)` puts a multi-page document's reader-order pages on printer spreads (sheet k: front
+   N-2k | 2k+1, back 2k+2 | N-2k-1), two PDF pages per sheet. `dry_run` returns the `plan` and `blank_pages` (a count that is
+   not a multiple of four is padded; `blanks: 'before-last'` keeps the back cover last). No bleed at the fold; `creep` shifts
+   inner sheets toward it; `flip: 'long'` rotates the backs for long-edge duplex. CLI: `vixl booklet`.
     A printer's own template: `vixl_apply(workflow='guides-import', request={source: 'template.png'})` lists the line
    colours (and a PSD's layers and ruler guides); with `colors: {'#00a651': 'safe', '#ed1c24': 'keep-out', '#00aeef': 'fold',
    '#ff00ff': 'trim'}` (PSD also `layers: {NAME: role}`, `ruler_guides: 'fold'`) it writes role guides `safe-1`, `safe-2`,
