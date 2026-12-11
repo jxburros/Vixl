@@ -176,6 +176,9 @@ Measured on Vixl 0.36.1, on a shared 4-core Linux container, fonts cached, one r
 | One corrected row: 3 rendered, 12 reused | 2.7 s |
 | Package one size | under 1 s |
 
+The new-week and corrected-row times were taken through one `vixl watch --once` run over the three bindings, not
+through three separate `data-sync` commands, which each add a process start.
+
 Setup is ten commands and six small files, once. The weekly run is three commands, plus a package per size. For an
 agent it is one `vixl_apply(workflow='data-sync', …)` call per size.
 

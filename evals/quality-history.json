@@ -2,6 +2,52 @@
   "description": "Scores of the fixed release-quality briefs per version (evals/release_quality.py).",
   "entries": [
     {
+      "version": "0.37.0",
+      "agent": "reference",
+      "date": "2026-12-11",
+      "briefs": {
+        "craft-menu-prices": {
+          "passed": true,
+          "tool_calls": 4,
+          "craft_score": 1.0
+        },
+        "craft-poster-event": {
+          "passed": true,
+          "tool_calls": 4,
+          "craft_score": 1.0
+        },
+        "craft-report-cover": {
+          "passed": true,
+          "tool_calls": 4,
+          "craft_score": 1.0
+        },
+        "craft-social-quote": {
+          "passed": true,
+          "tool_calls": 4,
+          "craft_score": 1.0
+        },
+        "deck-pptx": {
+          "passed": true,
+          "tool_calls": 4
+        },
+        "layout-filled": {
+          "passed": true,
+          "tool_calls": 2
+        },
+        "story-list": {
+          "passed": true,
+          "tool_calls": 2
+        },
+        "youtube-thumbnail": {
+          "passed": true,
+          "tool_calls": 4
+        }
+      },
+      "passed": 8,
+      "mean_tool_calls": 3.5,
+      "mean_craft_score": 1.0
+    },
+    {
       "version": "0.36.1",
       "agent": "reference",
       "date": "2026-12-11",

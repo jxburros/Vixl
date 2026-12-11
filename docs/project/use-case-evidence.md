@@ -39,7 +39,7 @@ estimated throughout.
 | MOT-01 | T1 · Quick | M:eval:timeline-motion |
 | PRD-01 | T1 · Quick | M:eval:variable-variants |
 | PRD-66 | T1 · Quick | M:guide (80 rows × 5 languages: 400 PNGs in 79 s, 75 s of it rendering) |
-| PRD-67 | T1 · Quick | M:guide (5 rows × 3 sizes: first sync 6.3 s, a new week 4.4 s, one corrected row 2.7 s) |
+| PRD-67 | T1 · Quick | M:guide (5 rows × 3 sizes: first sync 6.3 s; through `vixl watch --once`, a new week 4.4 s and one corrected row 2.7 s) |
 | PRD-68 | T1 · Quick | M:guide (5 rows: every command about 1 s or less; the reviewer's time is not measured) |
 | QA-11 | T1 · Quick | M:eval:workflow-checked-edit |
 | ILL-20 | T2 · Standard | M:T01 |
