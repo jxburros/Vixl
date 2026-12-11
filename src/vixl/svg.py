@@ -507,6 +507,7 @@ class Exporter:
             and vector_overlay(layer, self.project.state)
         )
         group = ET.Element(f"{{{NS}}}g", {"opacity": str(layer["opacity"]), "data-layer": layer["name"],
+                                         **({"data-vixl-dieline": layer["dieline"]} if layer.get("dieline") else {}),
                                          **self.identity(layer)})
         geometry = node(group, "g", transform=self.transform(layer, b))
         self.describe(group, layer)

@@ -1162,6 +1162,7 @@
        "check_status",
        "color_space",
        "comp",
+       "dielines",
        "dpi",
        "fill_mode",
        "fillable",

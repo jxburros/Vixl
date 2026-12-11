@@ -117,6 +117,10 @@ class PageBuilder:
         self.paint = paint or RGBPaint()
         self.ops = []
         self.xobjects, self.states, self.shadings = {}, {}, {}
+        self.colorspaces, self.properties = {}, {}  # spot colours and optional content groups of dielines
+        self.separations = None  # dieline.PdfSeparations of the export
+        self.only = None  # (layer ids, group ids): draw just these (dielines over a page image)
+        self.dash = None  # dash pattern of the dieline being drawn: a native dashed stroke
         self.fallbacks = []
         self.jpeg_quality = None  # set: raster images are written as JPEG at this quality
         self.tags = None  # pdf_structure.PageTags of a tagged export
@@ -207,6 +211,8 @@ class PageBuilder:
         for layer in layers:
             if layer.get("parent") != parent or not layer["visible"] or layer["opacity"] <= 0:
                 continue
+            if self.only is not None and layer["id"] not in self.only[0] and layer["id"] not in self.only[1]:
+                continue
             tags = self.tags
             if tags is not None:
                 # Tagged: one marked sequence per meaningful layer; nothing inside it is marked again.
@@ -229,6 +235,25 @@ class PageBuilder:
                 self.ops.append("EMC")
 
     def draw_layer(self, layer, layers, bounds, parent, matrix, index):
+        """Draw one layer; a dieline goes into its optional content group, in its spot colour, overprinting."""
+        scope = self.separations.open(self, layer) if self.separations is not None else None
+        if scope is None:
+            return self.draw_plain(layer, layers, bounds, parent, matrix, index)
+        opening, spot = scope
+        self.ops += opening
+        paint, self.paint = self.paint, spot
+        dash = layer.get("dash")
+        if isinstance(dash, list) and len(dash) <= 8:
+            # A cutter follows the centre line: the dashes are a stroke pattern, not outlined pieces.
+            layer = {key: value for key, value in layer.items() if key not in ("dash", "dash_offset", "dash_fit")}
+            self.dash = f"[{' '.join(_fmt(value) for value in dash)}] 0 d"
+        try:
+            self.draw_plain(layer, layers, bounds, parent, matrix, index)
+        finally:
+            self.paint, self.dash = paint, None
+            self.ops += ["Q", "EMC"]
+
+    def draw_plain(self, layer, layers, bounds, parent, matrix, index):
         from .render import ink_origin, layer_ink, layer_surface
 
         b = bounds[layer["id"]]
@@ -370,7 +395,8 @@ class PageBuilder:
             return
         state_name = self.alpha(1, rgba[3] / 255 * opacity)
         self.ops += (["q", f"/{state_name} gs"] if state_name else ["q"]) + [
-            self.paint.stroke(rgba), f"{_fmt(width)} w", f"{cap} J", f"{join} j", *geometry, "S", "Q"]
+            self.paint.stroke(rgba), f"{_fmt(width)} w", f"{cap} J", f"{join} j",
+            *([self.dash] if self.dash else []), *geometry, "S", "Q"]
 
     def shape(self, layer, w, h, opacity):
         from .design import resolve_color
@@ -629,6 +655,10 @@ class PageBuilder:
             result["ExtGState"] = {name: ref for name, ref in self.states.values()}
         if self.shadings:
             result["Shading"] = dict(self.shadings)
+        if self.colorspaces:
+            result["ColorSpace"] = dict(self.colorspaces)
+        if self.properties:
+            result["Properties"] = dict(self.properties)
         return result
 
 
@@ -709,7 +739,7 @@ def page_geometry(canvas, dpi):
 
 def export_pdf(project, path=None, *, pages=None, content="vector", dpi=None, background="white", color_space="rgb",
                jpeg_quality=None, title=None, lang=None, annotations=None, acroform=None, fillable=False, separation=None,
-               report=None, views=None, tagged=False):
+               report=None, views=None, tagged=False, dielines="include"):
     """Write a PDF with one page per document page. Returns the bytes (and writes ``path``).
 
     ``views`` [(label, page view)] replaces the document's pages (combined form fills).
@@ -719,7 +749,11 @@ def export_pdf(project, path=None, *, pages=None, content="vector", dpi=None, ba
 
     ``tagged`` writes a structure tree (``pdf_structure``): MCIDs on the marked content, ``StructTreeRoot`` with
     Document > Sect per page > H1–H3, P, Figure and Form in reading order, a ``ParentTree`` and ``/MarkInfo``.
-    Without it the file is exactly what it was before tagging existed."""
+    Without it the file is exactly what it was before tagging existed.
+
+    Dieline layers (``dieline.py``) are drawn in named spot colours inside optional content groups, as vector
+    strokes even on a page that is otherwise one image; ``dielines`` is ``include``, ``exclude`` or ``only``. A
+    document without dielines is written exactly as before."""
     require(content in ("vector", "raster"), "pdf content must be vector or raster", field="content")
     require(color_space in ("rgb", "cmyk"), "Color space must be rgb or cmyk")
     canvas = project.state["canvas"]
@@ -734,6 +768,9 @@ def export_pdf(project, path=None, *, pages=None, content="vector", dpi=None, ba
     writer = Writer(stream)
     fonts = Fonts()
     images = {}
+    from . import dieline
+
+    separations = dieline.PdfSeparations(writer, paint)
     structure = None
     if tagged:
         from .pdf_structure import ARTIFACT, Structure
@@ -752,7 +789,7 @@ def export_pdf(project, path=None, *, pages=None, content="vector", dpi=None, ba
         from .export_appearance import prepare
 
         check_cancelled()
-        view = prepare(view)
+        view = dieline.filtered(prepare(view), dielines)
         c = view.state["canvas"]
         width, height, kx, ky, bleed = page_geometry(c, dpi)
         if page_size is None:
@@ -760,11 +797,15 @@ def export_pdf(project, path=None, *, pages=None, content="vector", dpi=None, ba
         builder = PageBuilder(project, view, writer, fonts, images, paint)
         builder.k, builder.ky, builder.fillable = kx, ky, fillable
         builder.jpeg_quality = jpeg_quality
+        builder.separations = separations
+        # Dielines stay vector strokes over a page that is one image: the image is drawn without them.
+        lines = dieline.separable(view.state["layers"])
+        art = dieline.hidden(view, lines[0]) if lines[0] else view
         page_ref = writer.reserve() if structure else None
         tags = builder.tags = structure.page(view, page_ref) if structure else None
         builder.ops.append(f"{_fmt(kx)} 0 0 {_fmt(-ky)} 0 {_fmt(height)} cm")
         if content == "raster":
-            image = render(view)
+            image = render(art)
             base = np.zeros((image.height, image.width, 4), dtype=np.uint8)
             base[:] = color(background)
             from PIL import Image
@@ -790,6 +831,12 @@ def export_pdf(project, path=None, *, pages=None, content="vector", dpi=None, ba
             builder.ops += ["q", f"{_fmt(c['width'])} 0 0 {_fmt(-c['height'])} 0 {_fmt(c['height'])} cm", "/Im1 Do", "Q"]
             if tags:
                 builder.ops.append("EMC")
+            if lines[0]:
+                from .render import resolve_layout, resolved_layers
+
+                layers = resolved_layers(view)
+                builder.only = lines
+                builder.draw(layers, resolve_layout(view, layers=layers))
         else:
             rgba = color(resolve_color(c["background"], view.state))
             back = color(background)
@@ -808,12 +855,15 @@ def export_pdf(project, path=None, *, pages=None, content="vector", dpi=None, ba
                    if item["visible"]):
                 # Backdrop-dependent layers: the whole page as one image.
                 builder.fallback({"type": "page", "name": "page"}, "blend modes or adjustment layers depend on the backdrop")
-                image = render(view)
+                image = render(art)
                 if tags:
                     builder.ops.append(tags.page_figure(layers, bounds))
                 builder.place_image(image, np.eye(3), (0, 0, image.width, image.height))
                 if tags:
                     builder.ops.append("EMC")
+                if lines[0]:
+                    builder.only = lines
+                    builder.draw(layers, bounds)
             else:
                 builder.draw(layers, bounds)
         annots = annotations(view, number, builder) if annotations else []
@@ -864,6 +914,9 @@ def export_pdf(project, path=None, *, pages=None, content="vector", dpi=None, ba
         catalog["Lang"] = Text(lang)
     if acroform is not None:
         catalog["AcroForm"] = acroform(writer)
+    layer_groups = separations.catalog()
+    if layer_groups:
+        catalog["OCProperties"] = layer_groups
     if structure:
         catalog["StructTreeRoot"] = structure.finish()
         catalog["MarkInfo"] = {"Marked": True}
@@ -875,6 +928,8 @@ def export_pdf(project, path=None, *, pages=None, content="vector", dpi=None, ba
                       fonts=len(fonts.fonts), page_size=page_size)
         if structure:
             report["tagged"] = True
+        if separations.counts:
+            report["dielines"] = separations.summary()
     if path:
         Path(path).write_bytes(data)
     return data

@@ -147,6 +147,11 @@ LAYER_FIELDS = {
     "irregular": (OBJECT, "Irregular (torn, rough) edge recipe and its source geometry."),
     "tear": (OBJECT, "Torn-edge record: the tear recipe, mask or path mode and its rim and fibre layers."),
     "die_cut": (OBJECT, "A die-cut outline record: the layers it surrounds and the offset distance."),
+    "dieline": (STRING, "Dieline role of a stroked shape: cut, fold or perf. PDF export draws it in its own spot "
+                "colour and layer."),
+    "dieline_spot": (STRING, "Spot-colour name a dieline exports under (default CutContour, Crease or "
+                     "PerfCutContour)."),
+    "dieline_bleed": (NUMBER, "Pixels artwork must continue past this cut line (print check)."),
     "generated": (OBJECT, "A layer an operation draws and redraws itself {by}: object-outline for an object's "
                   "outline (object action outline)."),
     "reflection": (OBJECT, "A reflection layer's settings (horizon, sources), kept so it can be re-rendered."),
