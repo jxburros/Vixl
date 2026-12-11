@@ -14,7 +14,7 @@ See [design tools and template production](../guides/shapes/design-tools.md) for
 | Capability | REST | MCP | CLI | Python | Host |
 | --- | --- | --- | --- | --- | --- |
 | Documents per session | One fixed document | Multiple, inside the workspace | One active document; workspace workflows | Multiple Project instances; Session for workflows | Many workspaces under --root; documents by opaque id with a revision |
-| Workflows | `act`, `check`, `drawing-report`, `effect-run`, `film-plan`, `form-fill`, `links`, `lyric-video-plan`, `organic-catalog`, `palette-check`, `plan`, `protected-edit`, `repair-layout`, `resource-get`, `resource-list`, `resource-save`, `shape-save`, `suite-use` | All 109 registered actions | All 109 registered actions | All 109 registered actions via workflows.dispatch(Session, ...) | None; documents, operations, compose, preview, check, exports and catalogs |
+| Workflows | `act`, `check`, `drawing-report`, `effect-run`, `film-plan`, `form-fill`, `links`, `lyric-video-plan`, `organic-catalog`, `palette-check`, `plan`, `protected-edit`, `repair-layout`, `resource-get`, `resource-list`, `resource-save`, `shape-save`, `suite-use` | All 110 registered actions | All 110 registered actions | All 110 registered actions via workflows.dispatch(Session, ...) | None; documents, operations, compose, preview, check, exports and catalogs |
 | AI tools | Configured local providers via /ai | Configured local providers; a second server, vixl mcp --tools ai | Configured local providers | Configured local providers | Only the studio gateway, with --provider studio: /w/{ws}/documents/{id}/ai |
 | Linked files outside workspace | Forbidden | Forbidden | Explicit --allow-linked | Explicit allow_linked=True | Forbidden |
 | Screen capture | Unavailable | Disabled by default; --allow-screen-capture or VIXL_ALLOW_SCREEN_CAPTURE=1 | Explicit screen-capture workflow | Explicit screen-capture workflow | Unavailable |
@@ -595,8 +595,8 @@ Python: `project.export("deck.pptx")`, `project.export("form.pdf", fillable=True
 
 Linked documents and print merge are ordinary operations and one workflow action each: `link` (create, or change with a `target`),
 `link-refresh` and `link-embed` go through `vixl_apply` / `POST /operations`; `vixl_apply(workflow='links', request={})` (also `POST /workflow/links`) lists
-each link's state; `vixl_apply(workflow='guides-import', request={source, colors})` reads a printer's template into role guides ([guides](../guides/layout/guides.md#a-printers-template-guide-roles)); `vixl_apply(workflow='merge-impose', request=request, document=template)` merges a CSV into print sheets (MCP and CLI only:
-it writes files). Link sources and merge paths stay inside the workspace. See [linked documents](../guides/output/linked-documents.md) and
+each link's state; `vixl_apply(workflow='guides-import', request={source, colors})` reads a printer's template into role guides ([guides](../guides/layout/guides.md#a-printers-template-guide-roles)); `vixl_apply(workflow='merge-impose', request=request, document=template)` merges a CSV into print sheets and `vixl_apply(workflow='booklet-impose', request=request, document=source)` imposes a multi-page document as a saddle-stitched booklet (both MCP and CLI only:
+they write files). Link sources and merge paths stay inside the workspace. See [linked documents](../guides/output/linked-documents.md) and
 [imposition](../guides/output/imposition.md).
 
 ### Streamable HTTP and live review

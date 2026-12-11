@@ -221,6 +221,7 @@ IDs are stable: a row keeps its ID when it moves to another tier.
 | DEK-51 | Slide deck from a Markdown file (layouts, notes, tables, charts, images), checked and exported | `vixl_apply(workflow='deck-from-markdown')` | 1 · 1 | Since 0.25; re-running rebuilds only changed slides. Fonts need a pairing (`fonts`) for a clean font check. |
 | PRN-51 | Sticker or label cut line around artwork | `die-cut` | 1 · <1 | Since 0.25: union outline offset by N px, stroked and unfilled. The sticker, pin and patch mockups cut around the placed design with it (PRD-55). |
 | DRW-31 | Cut a traced or drawn shape into two parts along a line or polygon | `path-split` | 1 · <1 | Since 0.25; `overlap` keeps crossing shapes whole. |
+| BLK-20 | Imposition for saddle-stitched booklets (reader → printer spreads) | `vixl_apply(workflow='booklet-impose')` / `vixl booklet` (`dry_run` for the page plan, `creep`, `flip`, `blanks`) | 1–2 · <1 | Moved from Blocked: signature order, reported blank padding, no bleed at the fold, fold and crop marks, creep, long-edge flip; a vector PDF and a sheet document of live links ([booklets](guides/output/imposition.md#saddle-stitched-booklets)). One signature; no perfect binding. |
 | DOC-20 | Export PNG, JPEG, WebP or TIFF | `vixl_export` | 1 · <1 | RGB PNG by default since 0.20. |
 | DOC-21 | Export at 2× or 3× for screens | `export --scale 2x`, `export-screens` | 1 · <1 |  |
 | DOC-22 | Export editable SVG | `vixl_export` `.svg` | 1 · <1 | Strict mode rejects raster content. Since 0.24 supported blend modes stay vector as `mix-blend-mode`. The SVG carries its document, so it re-imports losslessly (DOC-38). |
@@ -680,7 +681,7 @@ IDs are stable: a row keeps its ID when it moves to another tier.
 | DAT-42 | Architecture or system diagram with grouped zones | `diagram`, groups, connectors | 40–60 · 5–7 |  |
 | DEK-31 | Pitch or teaching deck of 8–12 slides with notes | pages, masters, slide templates | 50–70 · 6–8 |  |
 | DEK-32 | HTML presenter deck with speaker notes and transitions | `export deck.html` | as DEK-30 + 2 |  |
-| DEK-33 | Zine or small booklet (8–16 pages) | pages, masters, PDF | 50–70 · 6–8 | No imposition for saddle-stitch reading order. |
+| DEK-33 | Zine or small booklet (8–16 pages) | pages, masters, PDF | 50–70 · 6–8 | Impose for saddle stitch with `booklet-impose` (BLK-20). |
 | DEK-34 | Comic page with panels, captions and dialogue | `comic` kind, panel layout, bubbles | 40–70 · 5–8 | Art per panel adds a lot. |
 | FRM-30 | Multi-page application form with tab order and validation | pages, `field`, `form settings` | 40–60 · 5–7 |  |
 | FRM-31 | Fill a form from a CSV with a bad row and get a per-row preflight | form-fill with jobs | 10–20 · 2–3 | Personal-data handling built in. |
@@ -783,7 +784,6 @@ note the version.
 | BLK-17 | Video generation | Needs an explicitly configured gateway; no bundled model | [AI] |
 | BLK-18 | Segmentation or background removal with OpenAI alone | Needs a mask-producing HTTP/ComfyUI provider | [AI] |
 | BLK-19 | Branch merging by replay or real-time collaboration | Not implemented; shared-filesystem locks only | Branch fork/merge with explicit resolutions. |
-| BLK-20 | Imposition for saddle-stitched booklets (reader → printer spreads) | Not implemented | Order pages by hand. |
 | BLK-21 | Dielines, folds and packaging nets | Not implemented as a feature | Draw with guides and paths. |
 | BLK-23 | Live (active/scripted) SVG content | Not implemented; static SVG only | – |
 | BLK-25 | Hard memory cap or execution timeout per call | Partial: servers bound each call's megapixels, export pages and per-workspace concurrency, and detach calls over a timeout into jobs; no hard memory cap or kill | [Per-call limits](reference/interfaces.md#per-call-limits); OS/container limits for memory. |

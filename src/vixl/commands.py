@@ -19,7 +19,7 @@ TOP_LEVEL_COMMANDS = tuple(
     "sample histogram apply run each undo redo checkpoint branch checkout branches history transaction compare assert "
     "validate preset ai ask generate detect ocr serve view host notes import mcp update updates cache commands shapes "
     "palette template guidance font fonts roll providers models color sizes layout layouts brushes organics easings "
-    "timeline export-timeline timeline-sheet export-icons pages guides links merge styles looks guide diff compose "
+    "timeline export-timeline timeline-sheet export-icons pages guides links merge booklet styles looks guide diff compose "
     "house brand emoji capabilities catalog objects compact link-set package check-file approve lyrics guides-import "
     "guide-set-save".split()
 )

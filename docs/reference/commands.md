@@ -482,11 +482,17 @@ vixl merge [TEMPLATE.vixl] --data rows.csv --out sheets.pdf [--sheet-document sh
     [--unknown warn|error|ignore] [--defaults error|warn|ignore] [--check design]
     [--skip-invalid] [--dry-run] [--replace]
 vixl merge --rerun sheets.vixl [--data new.csv] [--out new.pdf]
+
+vixl booklet [SOURCE.vixl] --out booklet.pdf [--sheet-document sheets.vixl] [--pages 1-8,back]
+    [--creep 0.03] [--flip short|long] [--blanks end|before-last] [--no-fold-marks]
+    [--size tabloid] [--margin 0.5] [--bleed template|0.125] [--no-crop-marks] [--registration]
+    [--slug TEXT] [--dry-run] [--replace]
 ```
 
 [Linked documents](../guides/output/linked-documents.md) render another `.vixl` live (`--allow-linked` for sources outside the current
 folder); [imposition](../guides/output/imposition.md) lays CSV rows out on print sheets with crop marks, as a vector-text PDF and an editable
-sheet of links.
+sheet of links, and `vixl booklet` orders a multi-page document's pages into
+[saddle-stitch printer spreads](../guides/output/imposition.md#saddle-stitched-booklets) (`--dry-run` prints the page plan).
 
 ## Catalog export for host applications
 
