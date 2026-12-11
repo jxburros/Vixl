@@ -344,8 +344,9 @@ class ReferenceAgent:
     def run(self, task, tools):
         trace, saved = [], {}
         for step in task.get("reference", []):
-            failed, blocks = tools.call(step["tool"], _fill(step.get("arguments", {}), saved))
-            trace.append({"tool": step["tool"], "error": failed, "output": _text(blocks)[:500]})
+            arguments = _fill(step.get("arguments", {}), saved)
+            failed, blocks = tools.call(step["tool"], arguments)
+            trace.append({"tool": step["tool"], "input": arguments, "error": failed, "output": _text(blocks)[:500]})
             if step.get("save_as") and not failed:
                 # A later step can use a value only known at run time (an imported asset id): "${name.key.key…}".
                 saved[step["save_as"]] = json.loads(blocks[0]["text"])

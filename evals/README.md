@@ -83,6 +83,19 @@ solutions score 1.0, so it catches regressions and cannot show improvement. Guid
 variety, spacing) show only in the `--agent claude --judge` entry, which the **Agent eval** workflow can record
 when the API key is configured.
 
+## Where the calls go
+
+`python -m evals.call_breakdown PATH…` reads recorded traces (`results.json` from `evals.run`, or the
+`src/trace.json` files `evals.craft_rerun` keeps per brief and round) and groups every tool call by purpose:
+reading references, inspecting, creating, applying, fixing after a check, checking, rendering and exporting. It then
+ranks the runs of two to four consecutive calls by how many calls they would save as one call. Run it on a live
+tool-comparison re-run to choose call-reduction targets; a reference replay shows only the scripted solutions, not
+what an agent does.
+
+```bash
+python -m evals.call_breakdown eval-results/results.json
+```
+
 ## Token baseline
 
 `python -m evals.token_baseline` records the cost of one representative brief per kind of work (a graphic, a chart,
