@@ -93,10 +93,12 @@ vixl -p flyer.vixl export flyer.pdf --cmyk --icc printer.icc
 
 `printer.icc` is the profile supplied for your actual press/paper. Without an ICC profile,
 CMYK uses a device-naive GCR approximation with optional ink limiting. Documents edit in
-RGBA8 sRGB; CMYK is an export setting, not an editing space. Spot-colour (Pantone) inks and RAW
-development are outside the implementation; the one separation Vixl writes is the flat-ink film
+RGBA8 sRGB; CMYK is an export setting, not an editing space. Spot-colour (Pantone) inks for artwork and RAW
+development are outside the implementation; the separations Vixl writes are the flat-ink film
 positives of [print-ready art](merch-mockups.md#print-ready-art), for screen printing a design on a
-garment. A proof image helps assess separations but does not replace a printer proof. See [color and print](../finishing/color-and-print.md) for ink limits and simulations.
+garment, and [dielines](../finishing/color-and-print.md#dielines-cut-fold-and-perforation-lines): cut, fold and
+perforation lines go into a PDF as named spot colours on their own layers, and `--dielines exclude` or
+`--dielines only` (`dielines=` in MCP, REST and Python) leaves them out or exports them alone. A proof image helps assess separations but does not replace a printer proof. See [color and print](../finishing/color-and-print.md) for ink limits and simulations.
 
 A document made from a print size exports a PDF page of exactly trim plus bleed on every side, with a
 TrimBox and BleedBox, including when the bleed is a fraction of a pixel (raster PDFs too). Verify the
@@ -277,7 +279,8 @@ native charts when it has charts) know what to expect. Verification only reads t
 
 Inline fields, alone or on top of a `preset`: `formats`, `max_bytes`, `pages` (a count or `[min, max]`), `trim` (a
 size name or `[width, height]` in points or with units such as `"8.5in"`), `bleed` (`"0.125in"`, `"3mm"`, points;
-`0` for none), `fonts_embedded`, `color` (`rgb`, `cmyk`, `gray`), `ink_limit` (percent), `fillable`, `tagged` (a tagged PDF), `width`, `height`,
+`0` for none), `fonts_embedded`, `color` (`rgb`, `cmyk`, `gray`), `ink_limit` (percent), `fillable`, `tagged` (a tagged PDF),
+`spot_colors` (names the PDF must define, such as `["CutContour"]` for a [dieline](../finishing/color-and-print.md#dielines-cut-fold-and-perforation-lines)), `width`, `height`,
 `min_width`, `min_height`, `sizes`, `aspect` (`[min, max]` width/height), `dpi` (minimum), `alpha`, `icc`,
 `editable_text`, `native_charts` (`true` or a minimum), `self_contained`, `notes` (HTML speaker notes) and
 `text_as_text` (SVG `<text>` kept).

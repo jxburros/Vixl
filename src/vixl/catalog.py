@@ -53,8 +53,9 @@ CHECK_INFO = {
     "composition": ("Craft review: dead bands, margin drift, uneven rhythm, crowding under a rule or heading, "
                     "clumped scatters, flat type hierarchy, one weight, no focal point and an unused accent, each "
                     "with a code, region, measured values and threshold.", ("warning",)),
-    "print": ("Print readiness: dpi, image resolution, ink limit, small type and the live area.",
-              ("error", "warning")),
+    "print": ("Print readiness: dpi, image resolution, ink limit, small type, the live area and bleed past cut "
+              "dielines.",
+              ("error", "warning", "info")),
     "color_vision": ("Text and chart series that become hard to tell apart under color-vision deficiencies.",
                      ("error", "warning")),
     "guides": ("Layers that nearly, but do not quite, sit on a guide.", ("warning",)),

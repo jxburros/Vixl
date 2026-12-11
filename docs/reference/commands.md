@@ -22,6 +22,7 @@ project with appropriate layers or input files. See each guide for complete crea
 | Field inspection | `field list`, `render --show-fields --out fields.png` | [Forms](../guides/output/forms.md) |
 | Fillable PDF | `export form.pdf --fillable` | [Forms](../guides/output/forms.md#the-fillable-pdf) |
 | Tagged PDF (structure tree) | `export report.pdf --tagged` | [Accessibility](../guides/output/accessibility.md#tagged-pdf) |
+| Dielines (cut, fold, perf lines) | `die-cut LAYER`, `dieline LAYER --kind fold`, `dieline --points 0,300 800,300 --kind fold`, `dieline-net box --width 60 --height 90 --depth 25 --unit mm`, `export die.pdf --dielines only` | [Dielines](../guides/finishing/color-and-print.md#dielines-cut-fold-and-perforation-lines) |
 | A printer's template as guides | `guides-import template.png --color '#00a651=safe' --save NAME`, `guide-set NAME`, `guide NAME --rect X Y W H --role safe` | [A printer's template](../guides/layout/guides.md#a-printers-template-guide-roles) |
 | Filled copy | `form fill --set email=ada@example.com --out ada.pdf` | [Forms](../guides/output/forms.md#filling) |
 | Validate CSV fills | `form fill --data rows.csv --dry-run` | [Form tutorial](../tutorials/forms-and-decks.md) |
@@ -441,6 +442,9 @@ vixl export FILE.pdf|.tif|.jpg --cmyk [--icc PROFILE.icc] [--intent perceptual|r
 vixl export FILE --proof [--icc PROFILE.icc] | --simulate protanopia|deuteranopia|tritanopia|achromatopsia
 vixl export FILE.ico [--icon-sizes 16 32 48] | export-icons --out DIR [--set web|apple|android|windows|all]
 vixl check --checks print color_vision [--ink-limit 300] [--min-ppi 200]
+vixl dieline [LAYER …] [--kind cut|fold|perf|none] [--points X,Y X,Y …] [--closed] [--spot NAME] [--bleed PX]
+vixl dieline-net folded-card|sleeve|box --width W --height H [--depth D] [--unit px|mm|cm|in] [--panels N]
+vixl export FILE.pdf [--dielines include|exclude|only]
 
 vixl brushes | brush-define NAME --base BRUSH [--settings JSON] [--description TEXT]
 vixl paint-layer [--name N] [--width W] [--height H] [--x X] [--y Y]

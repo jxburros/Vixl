@@ -218,7 +218,7 @@ IDs are stable: a row keeps its ID when it moves to another tier.
 | PRD-55 | Merch mockup: a design on the named print areas of a tee, long-sleeve, crewneck, hoodie, tote, sticker, enamel pin, patch, button, cap, beanie or socks, in any garment colour and print finish | `vixl_apply(workflow='mockup')` (`place`, `garment_color`, `finish`) | 1 · <1 | Since 0.25: garments are vector flat lays (front and back); finishes are `screen`, `puff`, `embroidery`, `enamel` and `woven`; [guide](guides/output/merch-mockups.md). |
 | PRD-56 | Print-ready art per placed area at its print size and dpi, with spot-colour separations and a white underbase for dark garments | `vixl_apply(workflow='print-art')` (`dpi`, `spot_colors`, `separations`, `underbase`) | 1 · <1 | Since 0.25: PNG at `print_size_mm` × dpi, editable sources, film positives per ink (PNG or PDF pages); no Pantone or overprint. |
 | DEK-51 | Slide deck from a Markdown file (layouts, notes, tables, charts, images), checked and exported | `vixl_apply(workflow='deck-from-markdown')` | 1 · 1 | Since 0.25; re-running rebuilds only changed slides. Fonts need a pairing (`fonts`) for a clean font check. |
-| PRN-51 | Sticker or label cut line around artwork | `die-cut` | 1 · <1 | Since 0.25: union outline offset by N px, stroked and unfilled. The sticker, pin and patch mockups cut around the placed design with it (PRD-55). |
+| PRN-51 | Sticker or label cut line around artwork | `die-cut` | 1 · <1 | Since 0.25: union outline offset by N px, stroked and unfilled. The line is a cut dieline: its own spot colour and layer in PDF, and a bleed check (BLK-21). The sticker, pin and patch mockups cut around the placed design with it (PRD-55). |
 | DRW-31 | Cut a traced or drawn shape into two parts along a line or polygon | `path-split` | 1 · <1 | Since 0.25; `overlap` keeps crossing shapes whole. |
 | DOC-20 | Export PNG, JPEG, WebP or TIFF | `vixl_export` | 1 · <1 | RGB PNG by default since 0.20. |
 | DOC-21 | Export at 2× or 3× for screens | `export --scale 2x`, `export-screens` | 1 · <1 |  |
@@ -345,6 +345,7 @@ IDs are stable: a row keeps its ID when it moves to another tier.
 | PRN-04 | Postcard or invitation from a template | `print-postcard`, `print-invitation` | 4–6 · 1–2 |  |
 | PRN-05 | Event ticket, bookmark, label, sticker or door hanger | named size + layout | 5–8 · 2 |  |
 | PRN-06 | Gallery or museum wall label | `gallery-label` layout | 3–5 · 1 |  |
+| BLK-21 | Dielines and fold marks: the cut and fold lines of a folded card, sleeve or tuck-end box, or cut, fold and perforation lines of your own, kept apart from the artwork for the die maker | `dieline-net` (or `dieline` on drawn shapes, `die-cut` around artwork), `check --checks print`, `export --dielines include\|only\|exclude` | 3–6 · 1–2 | Moved from Blocked: dielines are stroked layers with a role; a PDF draws each kind in its own overprinting spot colour and layer (`CutContour`, `Crease`, `PerfCutContour`, or a name the printer asks for), and the print check reports artwork that reaches a cut line without bleeding past it. `dieline-net` reports each panel's box for placing artwork. Three simple nets only; production dies are BLK-27. See [dielines](guides/finishing/color-and-print.md#dielines-cut-fold-and-perforation-lines). |
 
 ### Brand, icons and color
 
@@ -665,7 +666,7 @@ IDs are stable: a row keeps its ID when it moves to another tier.
 | PRN-52 | Print-on-demand wrap or package against the printer's own template (PNG/PSD with safe areas, barcode keep-out, folds) | `guides-import` (colour to role), `check` `safe_area`, `guide-set` for the next document | 3–5 · 1 | Horizontal and vertical lines only; diagonal dielines are drawn as `path` guides. PSD: 8-bit RGB. |
 | PRN-45 | Event poster series in three colorways | comps or variables, export per comp | 40–55 · 5–6 |  |
 | PRN-46 | Personalised invitations or place cards from a guest CSV | merge-impose | 30–50 · 3–5 | Like PRD-30. |
-| PRN-47 | Product label or packaging face with print checks | `label`, print checks, CMYK | 40–60 · 5–7 | No dielines or spot colors. |
+| PRN-47 | Product label or packaging face with print checks | `label`, print checks, CMYK | 40–60 · 5–7 | Cut and fold lines on their own spot colours: BLK-21. No spot colours for the artwork. |
 | PRN-58 | Export a large print canvas (6000 × 6000, 24 × 36 in at 150 dpi) as PNG on a small machine | `export poster.png` | 1 · <1 | Canvases over 8 MP are composited in tiles and a PNG is encoded band by band: 373 MiB instead of 722 MiB at 6000 × 6000 with 2,000 shapes ([large canvases](guides/output/exporting.md#large-canvases)). The 40 MP pixel limit is unchanged. |
 
 ### Data and documents
@@ -768,7 +769,7 @@ note the version.
 
 | ID | Use case | Status | Workaround |
 | --- | --- | --- | --- |
-| BLK-01 | Edit in CMYK, use spot colors, control overprint or trapping | Out of scope (CMYK is export-only) | Design in sRGB, export CMYK with an ICC profile. |
+| BLK-01 | Edit in CMYK, use spot colors for artwork, control overprint or trapping | Out of scope (CMYK is export-only; only dielines export as overprinting spot colours, BLK-21) | Design in sRGB, export CMYK with an ICC profile. |
 | BLK-02 | Open GIMP XCF projects or 16-bit, CMYK or PSB Photoshop files, keep Photoshop adjustment layers and effects, or save PSD vector layers and styled (rich) type | Not implemented (8-bit RGB layered PSD import is DOC-50; plain text can export as type layers, unverified, DOC-44) | Convert to an 8-bit RGB PSD in the source editor, or import flattened PNG/TIFF, or SVG/PDF; export `.psd` for handoff. |
 | BLK-03 | Develop camera RAW files or keep camera metadata | Not implemented | Develop elsewhere, import TIFF/JPEG. |
 | BLK-04 | High-bit-depth (16/32-bit) editing | Not implemented (RGBA8) | – |
@@ -781,7 +782,7 @@ note the version.
 | BLK-18 | Segmentation or background removal with OpenAI alone | Needs a mask-producing HTTP/ComfyUI provider | [AI] |
 | BLK-19 | Branch merging by replay or real-time collaboration | Not implemented; shared-filesystem locks only | Branch fork/merge with explicit resolutions. |
 | BLK-20 | Imposition for saddle-stitched booklets (reader → printer spreads) | Not implemented | Order pages by hand. |
-| BLK-21 | Dielines, folds and packaging nets | Not implemented as a feature | Draw with guides and paths. |
+| BLK-27 | Production packaging dies: a library of standard carton styles (crash-lock bottoms, locks, hang tabs, thumb cuts), board-thickness allowances, and spot colours or varnish plates for the artwork itself | Not implemented; `dieline-net` draws three simple nets (BLK-21) and only dieline layers export as spot colours | Get the die from the converter as SVG or PDF, import it, and mark its lines with `dieline`. |
 | BLK-23 | Live (active/scripted) SVG content | Not implemented; static SVG only | – |
 | BLK-25 | Hard memory cap or execution timeout per call | Partial: servers bound each call's megapixels, export pages and per-workspace concurrency, and detach calls over a timeout into jobs; no hard memory cap or kill | [Per-call limits](reference/interfaces.md#per-call-limits); OS/container limits for memory. |
 

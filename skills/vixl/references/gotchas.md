@@ -122,7 +122,7 @@ The complete list; the [skill entry point](../SKILL.md) keeps the most common on
   ≤ 10 min, 60 fps, 3 600 frames; 4 096 strokes per paint layer.
 - **Not supported** (don't promise them): a faithful editable import of every SVG, PDF or Figma feature (filters,
   masks, clip paths, shadings and unmapped Figma nodes become image layers or are listed in `report`),
-  CMYK *editing* or spot colors, live tablet input, RAW, XCF import, 16-bit or CMYK PSD import (an 8-bit RGB layered
+  CMYK *editing* or spot colors for artwork (only `dieline` layers export as spot colours), live tablet input, RAW, XCF import, 16-bit or CMYK PSD import (an 8-bit RGB layered
   PSD imports as image layers, groups and masks: its type and adjustment layers are not editable), PSD *export* of
   editable type by default (text is pixels; `psd_text: "editable"` writes plain text as type layers, unverified in
   Photoshop), a GUI editor.
