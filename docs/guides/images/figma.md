@@ -7,6 +7,10 @@ Vixl document: layers stay layers, text stays live text, rounded rectangles keep
 shadows, groups and auto layout map to their Vixl counterparts. Whatever cannot map is listed in a report instead of
 disappearing silently. Vixl also exports editable `.figma.json` files for the local Figma plugin below.
 
+To check a frame without importing it, save it from Figma as SVG or PDF (or keep the file JSON) and run
+`vixl check-file frame.svg --profile instagram-feed --design-only`: contrast, smallest text and safe area are
+reported by layer name. See [Design-check a file from another tool](../output/exporting.md#design-check-a-file-from-another-tool).
+
 ## Export to Figma
 
 Export with `vixl -p poster.vixl export poster.figma.json`, `Project.export("poster.figma.json")`,

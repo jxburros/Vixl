@@ -26,6 +26,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import threading
 
 from ...hashing import legacy_hash
 from ...errors import VixlError, require
@@ -41,6 +42,10 @@ KEEP_HISTORY = 200
 SKIP_DIRS = (".vixl-groups", ".vixl-checks", ".vixl-ci", ".vixl-branches", ".vixl-cache", ".vixl-runs", ".git")
 SEVERITY_ORDER = {"error": 0, "warning": 1, "info": 2}
 REF = re.compile(r"^[\w./~^@{}+-]{1,200}$")
+# Files Vixl did not make that a run may also check (file_design): named by a path or by a glob for that type.
+OUTSIDE = (".pdf", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".tiff", ".pptx")
+# PDFium is not thread-safe and documents are checked in worker threads: outside files take turns.
+_OUTSIDE_LOCK = threading.Lock()
 
 
 # Collecting documents ---------------------------------------------------------------------------
@@ -52,12 +57,15 @@ def _glob(session, pattern):
             "Document globs are workspace-relative", "forbidden", field="documents")
     if not any(ch in pattern for ch in "*?["):
         path = session.resolve(pattern)
-        require(path.is_file() and path.suffix == ".vixl", f"{pattern} is not a .vixl file", "not_found",
+        require(path.is_file() and path.suffix.lower() in (".vixl", *OUTSIDE),
+                f"{pattern} is not a .vixl document or a file to check ({', '.join(OUTSIDE)})", "not_found",
                 field="documents")
         return [path]
+    # A glob finds .vixl documents; one that names another type ("exports/**/*.pdf") finds those files.
+    wanted = Path(pattern).suffix.lower() if Path(pattern).suffix.lower() in OUTSIDE else ".vixl"
     found = []
     for path in session.workspace.glob(pattern):
-        if path.suffix != ".vixl" or not path.is_file():
+        if path.suffix.lower() != wanted or not path.is_file():
             continue
         relative = path.relative_to(session.workspace)
         if any(part in SKIP_DIRS for part in relative.parts[:-1]):
@@ -194,6 +202,44 @@ def failing(record, level):
     return messages
 
 
+def check_outside(session, relative, request):
+    """Check one file Vixl did not make (a PDF, SVG, image or deck): the delivery ``spec`` and, unless ``design`` is
+    false, the design checks of ``file_design``. The record has the shape of a document's, with findings named by
+    page and element."""
+    from ...file_design import verify
+
+    path = session.resolve(relative)
+    record = {"path": relative}
+    try:
+        data = path.read_bytes()
+        record["sha256"] = hashlib.sha256(data).hexdigest()
+        with _OUTSIDE_LOCK:
+            if request.get("design", True):
+                report = verify(path, request.get("spec"), data=data, limits=session.limits,
+                                design_only=bool(request.get("design_only", False)))
+            else:
+                from ...export_checks import verify as verify_delivery
+
+                report = verify_delivery(path, request.get("spec"), data=data, limits=session.limits)
+    except (VixlError, OSError, ValueError, KeyError) as exc:
+        record.update(status="error", error=str(exc)[:500], issues=[], suites={})
+        return record
+    issues = sorted(report["issues"], key=lambda i: SEVERITY_ORDER.get(i.get("severity"), 3))
+    design = report.get("design") or {}
+    record.update(
+        errors=report["errors"], warnings=report["warnings"],
+        fix=sum(1 for i in issues if i.get("action") == "fix"),
+        by_check=dict(Counter(i.get("check") for i in issues)),
+        checks_run=["export", *(design.get("checks", []) if design.get("measured") else [])],
+        issues=[{key: issue[key] for key in ("check", "severity", "action", "message", "layers", "page")
+                 if key in issue} for issue in issues],
+        suites={}, spec=report["spec"])
+    if design and not design.get("measured"):
+        record["design_unmeasured"] = design.get("reason")
+    record["status"] = "failed" if record["errors"] else "needs_review" if record["warnings"] else "passed"
+    return record
+
+
 def check_document(session, relative, request, suite=None, keep=False, group=None, project=None):
     """Check one document. Returns its record (and the loaded project when ``keep``). With ``profile`` in the
     request the profile picks the checks and the suites (``suites: false`` still skips attached suites). ``project``
@@ -201,6 +247,9 @@ def check_document(session, relative, request, suite=None, keep=False, group=Non
     from ...project import Project
 
     path = session.resolve(relative)
+    if project is None and path.suffix.lower() in OUTSIDE:
+        record = check_outside(session, relative, request)
+        return (record, None) if keep else record
     record = {"path": relative}
     profile = request.get("profile")
     try:
@@ -298,7 +347,8 @@ def _diff(session, record, ref, work):
 def _summarize(record):
     """The compact per-document entry of the report."""
     entry = {key: record[key] for key in ("path", "status", "errors", "warnings", "fix", "by_check", "error", "diff",
-                                          "failing", "checks_run", "sha256", "waivers", "references")
+                                          "failing", "checks_run", "sha256", "waivers", "references", "spec",
+                                          "design_unmeasured")
              if key in record}
     entry["findings"] = record["issues"][:TOP_FINDINGS]
     if len(record["issues"]) > TOP_FINDINGS:
@@ -346,8 +396,12 @@ def run(session, request, *, emit=True):
     profile = request.get("profile")
     require(profile is None or (isinstance(profile, str) and profile), "profile is a check profile name",
             field="profile")
-    for field in ("since_last", "history", "overwrite", "suites", "waivers"):
+    for field in ("since_last", "history", "overwrite", "suites", "waivers", "design", "design_only"):
         require(type(request.get(field, True)) is bool, f"{field} must be boolean", field=field)
+    if request.get("spec") is not None:
+        from ...export_checks import resolve_spec
+
+        resolve_spec(request["spec"])  # a misspelled spec fails before any file is read
     paths, group = members(session, request, default_all=True, allow_empty=True)
     chosen = None
     if profile:
@@ -394,7 +448,11 @@ def run(session, request, *, emit=True):
         result = check_document(session, relative, request, suite, keep=keep, group=group)
         record, project = result if keep else (result, None)
         if base and record.get("status") != "error":
-            record["diff"] = _diff(session, record, base, work)
+            if Path(relative).suffix.lower() in OUTSIDE:
+                with _OUTSIDE_LOCK:
+                    record["diff"] = _diff(session, record, base, work)
+            else:
+                record["diff"] = _diff(session, record, base, work)
         return record, project
 
     with ThreadPoolExecutor(max_workers=workers) as executor:
@@ -628,6 +686,10 @@ def markdown(result):
             lines.append(f"**{entry['path']}**")
             lines += [f"- {message}" for message in entry["failing"][:20]]
             lines.append("")
+    unmeasured = [entry for entry in result["documents"] if entry.get("design_unmeasured")]
+    if unmeasured:
+        lines += ["", "### Design not measured", ""]
+        lines += [f"- `{entry['path']}`: {entry['design_unmeasured']}" for entry in unmeasured[:50]]
     waived = [(entry["path"], item) for entry in result["documents"] for item in entry.get("waivers", {}).get("active", [])]
     expired = [(entry["path"], item) for entry in result["documents"]
                for item in entry.get("waivers", {}).get("expired", [])]
@@ -839,6 +901,10 @@ def cli(args, options, limits):
     p.add_argument("--profile", help="Check every document under this check profile (draft, review, final or one "
                    "from .vixl-checks.json)")
     p.add_argument("--no-waivers", action="store_true", help="Report every finding as if no document had waivers")
+    p.add_argument("--spec", help="For PDF, SVG, image and deck files among the paths: the delivery spec and design "
+                   "profile to check them against (vixl check-file --list; default: the default preset)")
+    p.add_argument("--no-design", action="store_true", help="Check those files against the delivery spec only")
+    p.add_argument("--design-only", action="store_true", help="Check only their design, not the delivery fields")
     p.add_argument("--workers", type=int, help=f"Parallel workers (1-{MAX_WORKERS})")
     p.add_argument("--changed-since", metavar="REF", help="Only documents changed since this git revision")
     p.add_argument("--base", metavar="REF", help="Pixel-diff each document against this git revision")
@@ -859,11 +925,20 @@ def cli(args, options, limits):
         request["fail_on"] = a.fail_on
     if a.no_waivers:
         request["waivers"] = False
+    if a.no_design:
+        request["design"] = False
+    if a.design_only:
+        request["design_only"] = True
     if a.documents:
         request["documents"] = a.documents
-    for key in ("group", "checks", "suite", "workers", "changed_since", "base", "work", "reference", "profile"):
+    for key in ("group", "checks", "suite", "workers", "changed_since", "base", "work", "reference", "profile", "spec"):
         if getattr(a, key) is not None:
             request[key] = getattr(a, key)
+    if isinstance(request.get("spec"), str) and request["spec"].lstrip().startswith("{"):
+        try:
+            request["spec"] = json.loads(request["spec"])
+        except ValueError as exc:
+            raise VixlError("usage_error", f"--spec is not valid JSON: {exc}", field="spec") from exc
     outputs = {}
     for item in a.write:
         key, _, path = item.partition("=")

@@ -14,7 +14,8 @@
       "bleed": "0.125in",
       "fonts_embedded": true,
       "color": "cmyk",
-      "ink_limit": 300
+      "ink_limit": 300,
+      "design": {"min_text": "6pt", "safe_area": "0.125in", "no_text_in_bleed": true}
     },
     "print-a4-bleed": {
       "description": "Press-ready A4 PDF: 210 x 297 mm trim, 3 mm bleed with TrimBox and BleedBox, fonts embedded, CMYK, total ink at most 300%.",
@@ -23,7 +24,8 @@
       "bleed": "3mm",
       "fonts_embedded": true,
       "color": "cmyk",
-      "ink_limit": 300
+      "ink_limit": 300,
+      "design": {"min_text": "6pt", "safe_area": "3mm", "no_text_in_bleed": true}
     },
     "office-pdf": {
       "description": "A PDF for screen and office printers: fonts embedded, RGB, no bleed required.",
@@ -38,7 +40,8 @@
       "aspect": [0.8, 1.91],
       "color": "rgb",
       "alpha": false,
-      "max_bytes": 8000000
+      "max_bytes": 8000000,
+      "design": {"min_text": 24, "reference_width": 1080, "safe_area": "5%"}
     },
     "web-banner": {
       "description": "Website banner image: PNG, JPEG, WebP or AVIF in RGB, at least 1200 px wide, under 300 KB.",
@@ -64,6 +67,19 @@
       "description": "A self-contained HTML page: nothing loaded from the network or from other files.",
       "formats": ["html", "htm"],
       "self_contained": true
+    },
+    "accessible-deck": {
+      "description": "A slide deck people can read (WCAG AA): PDF or PowerPoint, fonts embedded, text left editable.",
+      "formats": ["pdf", "pptx"],
+      "fonts_embedded": true,
+      "editable_text": true,
+      "design": {"checks": ["contrast", "color_vision", "text_size", "safe_area", "bounds"], "min_text": "18pt", "reference_width": 960, "safe_area": "4%"}
+    },
+    "canva-pdf-print": {
+      "description": "A Canva 'PDF Print' download headed for a printer: PDF with fonts embedded; Canva's crop marks and bleed option adds the bleed the design rules read.",
+      "formats": ["pdf"],
+      "fonts_embedded": true,
+      "design": {"min_text": "6pt", "safe_area": "0.125in", "no_text_in_bleed": true}
     }
   }
 }

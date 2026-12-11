@@ -273,7 +273,56 @@ native charts when it has charts) know what to expect. Verification only reads t
 | `web-banner` | PNG, JPEG, WebP or AVIF, RGB, at least 1200 px wide, under 300 KB |
 | `display-ad` | A standard IAB size, RGB, under 150 KB |
 | `slides-pptx` | PowerPoint with editable text and native charts |
+| `accessible-deck` | PDF or PowerPoint, fonts embedded, text left editable; design rules at WCAG AA |
+| `canva-pdf-print` | A Canva "PDF Print" download: PDF with fonts embedded; design rules for print |
 | `web-html` | HTML that loads nothing from the network or other files |
+
+### Design-check a file from another tool
+
+`check-file --design` also looks inside the file. It reads a PDF, an SVG or Figma file JSON through the importers into
+a temporary document, runs the design checks on it and reports each finding by **page and element**: the text
+itself, the element's id when the file names one (SVG ids, Figma layer names) and its box in the file's own units
+(PDF points, SVG pixels). The file does not have to come from Vixl, nothing is written, and the temporary document
+never appears in the report.
+
+```bash
+vixl new letter --bleed -o flyer.vixl
+vixl -p flyer.vixl export flyer.pdf --cmyk
+vixl check-file flyer.pdf --profile print-letter-bleed
+vixl check-file flyer.pdf --design
+vixl check-file flyer.pdf --design --page 1
+vixl check-file --list
+```
+
+A preset is a whole **profile**: its delivery fields and a `design` block. `--profile NAME` runs both (the same as
+`--spec NAME --design`); `--design` alone checks contrast and cut-off text. `--design-only` skips the delivery
+fields, for a source file checked against a profile for another format, such as a Figma frame saved as SVG against
+`instagram-feed`. `--list` shows what each profile checks.
+
+| Profile | Design rules |
+| --- | --- |
+| any preset without a `design` block | Text contrast at WCAG AA (4.5:1, 3:1 for large text); no text cut off by the page |
+| `print-letter-bleed`, `print-a4-bleed`, `canva-pdf-print` | The same, plus text at least 6 pt, text kept 0.125 in (3 mm) inside the trim, and no text in the bleed |
+| `instagram-feed` | The same, plus text at least 24 px on a 1080 px wide post and text kept 5% inside the edge |
+| `accessible-deck` | Contrast at WCAG AA, also under colour-vision deficiency; text at least 18 pt on a 13.33 in wide slide; text kept 4% inside the edge |
+
+Inline specs take the same block: `--spec '{"design": {"min_text": "8pt", "safe_area": "0.25in"}}' --design`. Its
+fields are `checks` (`bounds`, `contrast`, `safe_area`, `text_size`, `color_vision`), `min_contrast`, `safe_area`,
+`min_text`, `reference_width` (the page width `min_text` is written for) and `no_text_in_bleed`.
+
+Limits, stated in the report instead of passing silently:
+
+- **Only files with elements are measured.** A PNG or JPEG holds pixels and a PowerPoint file is not imported:
+  their report has `design.measured: false` with the reason, and the outcome needs review. Check the PDF or SVG
+  export of the same design.
+- **Text converted to outlines is not text.** A "flattened" PDF has nothing to measure; the report's notes say when
+  a page has no text elements.
+- **Fonts that are not installed are measured in a substitute face.** Contrast and size hold; widths are
+  approximate, so edge findings use the file's own text boxes.
+- **Up to 50 pages** per file; Figma JSON checks the first frame, or `--node ID`.
+
+To check many such files at once, or in CI, give their paths to
+[`vixl check --all`](../automation/ci.md#a-design-repository-with-no-vixl-documents).
 
 Inline fields, alone or on top of a `preset`: `formats`, `max_bytes`, `pages` (a count or `[min, max]`), `trim` (a
 size name or `[width, height]` in points or with units such as `"8.5in"`), `bleed` (`"0.125in"`, `"3mm"`, points;

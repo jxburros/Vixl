@@ -15,6 +15,7 @@ ACTIONS = {
     "reproduce": (REPRODUCE_FIELDS, set()),
     "package": (set(PACKAGE_FIELDS), {"output"}),
     "check-all": ({"documents", "group", "checks", "suite", "suites", "fail_on", "profile", "waivers", "workers",
+                   "spec", "design", "design_only",
                    "changed_since", "base",
                    "work", "since_last", "history", "group_checks", "reference", "facts", "outputs", "overwrite",
                    "notify"},

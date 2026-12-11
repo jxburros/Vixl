@@ -55,6 +55,7 @@ end-to-end walkthroughs live in the [tutorials](../README.md#learn-by-making).
 | [Hand drawings](images/drawing.md) | Importing and cleaning up sketches |
 | [Local artistic filters](images/artistic-filters.md) | Filters and SVG export |
 | [Import from Figma](images/figma.md) | Mapping Figma files to layers |
+| [From Canva to Vixl](images/canva.md) | Checking a Canva PDF download as it is, or importing it to edit, check and export |
 | [Visual craft and media review](images/media-craft.md) | Materials, light and reviewing media |
 
 ## Motion (`motion/`)

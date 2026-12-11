@@ -380,3 +380,18 @@ def test_cli_font_map(tmp_path, monkeypatch):
     dispatch(["--project", str(doc), "import", str(pdf), "--font-map", "Obscura=body-face"])
     saved = Project.load(doc)
     assert set(font_layers(saved).values()) == {saved.state["fonts"]["body-face"]}
+
+
+def test_an_adopted_page_size_brings_its_resolution_so_a_print_document_re_exports_at_the_same_size():
+    """A PDF from another tool is 72 px per inch. Imported into a 300 dpi print document, the adopted Letter page
+    was re-exported 146.88 pt (two inches) wide because the canvas kept 300 dpi."""
+    from test_file_design import BLACK, foreign_pdf
+    from vixl.export_checks import inspect
+
+    project = Project.new("letter")
+    assert project.state["canvas"]["dpi"] == 300
+    import_document(project, foreign_pdf([[("Spring fair", 72, 100, 48, BLACK)]]), "pdf")
+    canvas = project.state["canvas"]
+    assert (canvas["width"], canvas["height"], canvas["dpi"]) == (612, 792, 72)
+    facts = inspect("out.pdf", data=project.export(format="PDF"))
+    assert facts["page_size"] == [612.0, 792.0]

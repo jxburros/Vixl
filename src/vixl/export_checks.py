@@ -63,6 +63,8 @@ SPEC_FIELDS = {
     "self_contained": "HTML and SVG load nothing from the network or other files",
     "notes": "HTML speaker notes: true present, false absent",
     "text_as_text": "SVG text stays <text> elements (when the document has text)",
+    "design": "Design checks for vixl check-file --design: {checks, min_contrast, safe_area, min_text, "
+              "reference_width, no_text_in_bleed}",
 }
 UNITS_PT = {"pt": 1.0, "in": 72.0, "mm": 72 / 25.4, "cm": 72 / 2.54}
 RASTER = ("png", "jpg", "webp", "tiff", "avif", "gif", "bmp", "ico")
@@ -148,6 +150,10 @@ def _validate(fields):
         trim_points(fields["trim"])
     if fields.get("bleed") is not None:
         length_points(fields["bleed"], "bleed")
+    if fields.get("design") is not None:
+        from .file_design import validate
+
+        validate(fields["design"])
 
 
 def length_points(value, name="length"):

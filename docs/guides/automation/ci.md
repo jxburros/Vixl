@@ -3,7 +3,8 @@
 [Documentation home](../../README.md) · [Production workflows](production.md) · [Export guide](../output/exporting.md)
 
 Design files change like code, so they can be reviewed like code. The repository root holds a composite
-GitHub Action (`action.yml`) that checks every matching `.vixl` document on a pull request with
+GitHub Action (`action.yml`) that checks every matching `.vixl` document, and
+[PDF, SVG and image files from any design tool](#a-design-repository-with-no-vixl-documents), on a pull request with
 [`vixl check --all`](production.md#checking-many-documents), the same workspace report the CLI, MCP
 (`vixl_apply(workflow='check-all')`) and Python use:
 
@@ -59,7 +60,9 @@ variables, never by pasting `${{ inputs.* }}` into a shell line.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
-| `paths` | `**/*.vixl` | Globs, separated by spaces or newlines |
+| `paths` | `**/*.vixl` | Globs, separated by spaces or newlines. A glob that names a PDF, SVG, PNG, JPEG, WebP, TIFF or PPTX (`exports/**/*.pdf`) checks those files, whichever tool made them |
+| `spec` | (the `default` preset) | For those files: the delivery spec and design profile (`print-letter-bleed`, `instagram-feed`, `accessible-deck` …; `vixl check-file --list`) |
+| `design` | `true` | For those files: `true` runs the delivery spec and the design checks, `false` the delivery spec only, `only` the design checks only |
 | `group` | | A project group: its members and the [group consistency checks](studio.md#group-consistency-checks); with the default `paths`, only the members |
 | `checks` | (standard checks) | `vixl check` names, space-separated (`contrast print fonts` …) |
 | `suite` | | A check-suite JSON file (see [design check suites](production.md#design-check-suites)) run on every document; suites attached to a document always run (with a `profile`, the suites the profile names) |
@@ -89,6 +92,59 @@ The JUnit file has one testsuite per document and one testcase per check and sui
 example a JUnit report action) show each document as a suite. The SARIF file has one result per finding: the check
 name (or `suite/NAME/RULE`, or `group-layout` …) is the rule, the severity is the level, the `.vixl` path is the
 location and the layer names are logical locations.
+
+## A design repository with no Vixl documents
+
+The designs do not have to be Vixl documents. A repository that keeps the PDFs a team downloads from Canva, or the
+frames it saves from Figma as SVG or PDF, can hold them to the same rules. Name the files in `paths`: each one is
+checked against the delivery `spec` (page boxes, embedded fonts, colour) and
+[design-checked](../output/exporting.md#design-check-a-file-from-another-tool) (contrast, smallest text, safe area,
+text in the bleed). Findings name the page and the text or element, and are annotated on the file in the pull
+request.
+
+```yaml
+# .github/workflows/exports.yml
+name: Design exports
+on:
+  pull_request:
+    paths: ["exports/**"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jxburros/Vixl@<40-character-sha>   # a release that has the spec input (0.37.0 or later)
+        with:
+          paths: |
+            exports/**/*.pdf
+            exports/**/*.svg
+          spec: accessible-deck     # a preset from vixl check-file --list, or leave empty for the default
+          design: true              # true | false (delivery spec only) | only (design checks only)
+          fail-on: fix              # a low-contrast line of text fails the job
+          formats: json junit
+```
+
+What to expect:
+
+- **A low-contrast line fails the job.** The summary reads, for example,
+  `contrast: Page 2: text “Terms apply” at 72, 300 pt contrast is 1.4:1 …; needs 3:1`.
+- **`paths` decides what is checked.** The default glob finds only `.vixl` documents, so PDFs elsewhere in the
+  repository are left alone until a glob names them. `.vixl` documents and outside files can share one run.
+- **Images are checked against the delivery spec only.** A PNG or JPEG has no text elements to measure; the summary
+  lists it under "Design not measured". Commit the PDF or SVG export beside it to check the design.
+- **One spec per step.** Use two steps for two profiles, for example `print-letter-bleed` for `print/**/*.pdf` and
+  `instagram-feed` with `design: only` for `social/**/*.svg`.
+- **Check profiles, suites and waivers apply to `.vixl` documents**, not to outside files, which carry no rules of
+  their own.
+
+The same run locally:
+
+```bash
+vixl check --all "exports/**/*.pdf" "exports/**/*.svg" --spec accessible-deck --fail-on fix
+```
 
 ## Profiles and waivers
 

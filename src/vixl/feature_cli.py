@@ -485,21 +485,39 @@ def form_fill(project, args):
 
 def check_file(args, limits):
     from .export_checks import SPEC_FIELDS, expectations, presets, verify
+    from .file_design import DESIGN_FIELDS, describe
 
-    parser = Parser(prog="vixl check-file", description="Read an exported file back and check it against a delivery "
+    parser = Parser(prog="vixl check-file", description="Read a file back and check it against a delivery "
                     "spec: PDF pages, boxes, fonts, colour, ink and forms; raster size, dpi, ICC and alpha; PowerPoint "
-                    "text and charts; HTML and SVG references. Read-only.")
+                    "text and charts; HTML and SVG references. With --design (or --profile) the file's PDF, SVG or "
+                    "Figma JSON content is also read as elements and design-checked: contrast, text size, safe "
+                    "area and bleed, reported by page and element. Read-only; the file need not come from Vixl.")
     parser.add_argument("file", nargs="?")
     parser.add_argument("--spec", help=f"A preset ({', '.join(presets())}) or inline JSON fields "
                                        "(default: the default preset)")
+    parser.add_argument("--profile", help="A preset as a whole profile: its delivery fields and its design checks "
+                                          "(the same as --spec NAME --design)")
+    parser.add_argument("--design", action="store_true", help="Also run the design checks (the spec's design block, "
+                        "or contrast and cut-off text when it has none)")
+    parser.add_argument("--design-only", action="store_true", help="Run only the design checks, for a source file "
+                        "checked against a profile for another format (a Figma SVG against instagram-feed)")
+    parser.add_argument("--page", type=int, help="Design-check this page only (default: every page, up to 50)")
+    parser.add_argument("--node", help="Figma JSON: the node id (1:2) to check instead of the first frame")
     parser.add_argument("--document", help="The .vixl it was exported from, so text and chart counts are known")
-    parser.add_argument("--list", action="store_true", help="List the delivery spec presets")
+    parser.add_argument("--list", action="store_true", help="List the presets with what each one checks")
     a = parser.parse_args(args)
     if a.list:
-        return {"specs": {name: entry.get("description", "") for name, entry in presets().items()},
-                "fields": SPEC_FIELDS}
-    require(a.file, "Give the exported file to check: vixl check-file FILE [--spec NAME]", "usage_error", field="file")
-    spec = a.spec
+        specs = {}
+        for name, entry in presets().items():
+            delivery = sorted(key for key in entry if key not in ("description", "design"))
+            specs[name] = {"description": entry.get("description", ""), "delivery": delivery,
+                           "design": describe(entry.get("design"))}
+        return {"specs": specs, "fields": SPEC_FIELDS, "design_fields": DESIGN_FIELDS,
+                "next": "vixl check-file FILE --profile NAME runs a preset's delivery and design checks together"}
+    require(a.file, "Give the file to check: vixl check-file FILE [--spec NAME | --profile NAME] [--design]",
+            "usage_error", field="file")
+    require(not (a.spec and a.profile), "Give --spec or --profile, not both", "usage_error", field="profile")
+    spec = a.spec or a.profile
     if spec and spec.lstrip().startswith("{"):
         try:
             spec = json.loads(spec)
@@ -510,4 +528,10 @@ def check_file(args, limits):
         from .project import Project
 
         expect = expectations(Project.load(a.document, limits=limits))
+    if a.design or a.design_only or a.profile:
+        from .file_design import verify as verify_design
+
+        return verify_design(a.file, spec, limits=limits, expect=expect, design_only=a.design_only, page=a.page,
+                             node=a.node)
+    require(a.page is None and a.node is None, "--page and --node go with --design", "usage_error", field="page")
     return verify(a.file, spec, limits=limits, expect=expect)

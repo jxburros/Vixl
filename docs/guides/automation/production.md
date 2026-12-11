@@ -609,6 +609,11 @@ vixl check --all --changed-since origin/main --format sarif --write junit=out/ju
  "outputs": {"markdown": "out/checks.md", "sarif": "out/vixl.sarif", "proof": "out/checks.html"}}
 ```
 
+A path or glob that names a PDF, SVG, PNG, JPEG, WebP, TIFF or PPTX file (`"exports/**/*.pdf"`) checks files Vixl
+did not make: each against the delivery `spec` (`--spec`, default the `default` preset) and, unless `design` is
+false (`--no-design`), the [design checks for outside files](../output/exporting.md#design-check-a-file-from-another-tool),
+with findings named by page and element. Check profiles, suites and waivers apply to `.vixl` documents only.
+
 Documents come from `documents` (globs or paths, default `**/*.vixl`; `.vixl-*` folders are skipped), a project
 `group`, or both; `changed_since` keeps only those changed (committed, staged, unstaged or untracked) since a git
 revision. Each document gets the `vixl_check` findings (`checks` to choose) plus its attached suites (`suites: false`

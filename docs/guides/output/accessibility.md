@@ -68,6 +68,11 @@ before; the export result says `tagged: true` when the tree was written. A deliv
 `vixl_export(path="report.pdf", tagged=true, check=true)` reads the file back and confirms the structure tree, and
 `spec: {"tagged": true}` (also in `vixl check-file`) fails an untagged PDF.
 
+A deck or document from another tool can be held to the same floor without importing it:
+`vixl check-file deck.pdf --profile accessible-deck` reads the PDF's text and checks contrast at WCAG AA (also
+under colour-vision deficiency), a smallest text size of 18 pt on a 13.33 in wide slide and a 4% margin, by page
+and element. See [Design-check a file from another tool](exporting.md#design-check-a-file-from-another-tool).
+
 The tree is `Document` > one `Sect` per page > the page's elements:
 
 | Layer | Element |
