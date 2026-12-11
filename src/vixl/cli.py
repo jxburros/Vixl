@@ -381,6 +381,9 @@ def output_options(args, command):
     p.add_argument("--fillable", action="store_true", help="PDF with fillable form fields")
     p.add_argument("--tagged", action="store_true",
                    help="PDF with a structure tree (headings, paragraphs and figures in reading order) for screen readers")
+    p.add_argument("--dielines", choices=["include", "exclude", "only"],
+                   help="Dieline layers (cut, fold, perf) in PDF, SVG and image exports: include (default), exclude "
+                        "(artwork alone) or only (the die drawing alone)")
     p.add_argument("--psd-text", choices=["editable", "pixels"], help="PSD: text as pixel layers only (default), "
                    "or plain text also as editable type layers")
     p.add_argument("--fill-mode", choices=["flatten", "editable"], default="flatten",
@@ -1393,6 +1396,7 @@ def project_command(project, cmd, args, *, detail="compact"):
             pdf_content=a.pdf_content,
             tagged=a.tagged,
             psd_text=a.psd_text,
+            **({"dielines": a.dielines} if a.dielines else {}),
             presenter=presenter_options(a),
             title=a.title,
             max_bytes=a.max_bytes,

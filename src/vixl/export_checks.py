@@ -49,6 +49,7 @@ SPEC_FIELDS = {
     "ink_limit": "Most total ink in percent (CMYK print)",
     "fillable": "true: the PDF has form fields; false: it has none",
     "tagged": "true: the PDF is tagged (a structure tree and /MarkInfo, export tagged); false: it is not",
+    "spot_colors": "Spot colours the PDF must define, e.g. [\"CutContour\"] (dieline layers export as these)",
     "width": "Exact raster width in px",
     "height": "Exact raster height in px",
     "min_width": "Smallest raster width in px",
@@ -130,6 +131,9 @@ def _validate(fields):
             or (isinstance(pages, list) and len(pages) == 2 and all(isinstance(v, int) for v in pages)),
             "spec.pages is a count or [min, max]", field="spec.pages")
     require(fields.get("color") in (None, "rgb", "cmyk", "gray"), "spec.color is rgb, cmyk or gray", field="spec.color")
+    spots = fields.get("spot_colors")
+    require(spots is None or (isinstance(spots, list) and spots and all(isinstance(name, str) for name in spots)),
+            "spec.spot_colors is a list of spot-colour names such as [\"CutContour\"]", field="spec.spot_colors")
     for key in ("fonts_embedded", "fillable", "tagged", "alpha", "icc", "editable_text", "self_contained", "notes",
                 "text_as_text"):
         require(fields.get(key) is None or isinstance(fields[key], bool), f"spec.{key} is true or false",
@@ -632,6 +636,31 @@ def _scan_colors(scan, data):
     return sorted(spaces), round(declared, 1)
 
 
+def _pdf_name(raw):
+    return re.sub(rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m[1], 16)]), raw).decode("utf-8", "replace")
+
+
+def _scan_spots(scan, data):
+    """(spot-colour names of the ``/Separation`` colour spaces, names of the optional content groups)."""
+    bodies = [data, *scan.objects.values()]
+    spots = {_pdf_name(m[1]) for body in bodies
+             for m in re.finditer(rb"/Separation\s*/([^\s/\[\]<>()]+)", body)} - {"All", "None"}
+    layers = set()
+    for body in scan.objects.values():
+        if not re.search(rb"/Type\s*/OCG\b", body):
+            continue
+        name = re.search(rb"/Name\s*(?:<([0-9A-Fa-f\s]*)>|\(((?:[^()\\]|\\.)*)\))", body)
+        if name is None:
+            continue
+        if name[1] is not None:
+            raw = bytes.fromhex(name[1].decode().replace(" ", "").replace("\n", ""))
+            layers.add(raw[2:].decode("utf-16-be", "replace") if raw[:2] == b"\xfe\xff" else
+                       raw.decode("latin-1"))
+        else:
+            layers.add(name[2].decode("latin-1"))
+    return sorted(spots)[:MAX_LISTED], sorted(layers)[:MAX_LISTED]
+
+
 def _scan_images_ink(scan):
     """The most total ink of the 8-bit DeviceCMYK images in the PDF (Flate or JPEG), in percent, or ``None``."""
     import numpy as np
@@ -728,6 +757,11 @@ def _pdf_facts(data, limits, ink):
              "RGB" if set(spaces) & {"DeviceRGB", "ICCBased"} else "Gray" if "DeviceGray" in spaces else "unknown")
     facts["color"] = {"space": model, "color_spaces": spaces}
     facts["forms"] = _scan_forms(scan)
+    spots, layers = _scan_spots(scan, data)
+    if spots:
+        facts["spot_colors"] = spots
+    if layers:
+        facts["layers"] = layers
     catalog = next((body for body in scan.objects.values() if re.search(rb"/Type\s*/Catalog\b", body)), b"")
     facts["tagged"] = bool(re.search(rb"/StructTreeRoot\b", catalog)
                            and re.search(rb"/MarkInfo\s*<<[^>]*/Marked\s+true", catalog))
@@ -1092,6 +1126,14 @@ def _verify_pdf(facts, fields, expect, issue, cannot):
         issue("tagged", "The PDF has no structure tree; the spec wants a tagged PDF (export with tagged)"
               if fields["tagged"] else "The PDF is tagged; the spec wants an untagged PDF", expected=fields["tagged"],
               actual=bool(facts.get("tagged")))
+
+
+    missing = [name for name in fields.get("spot_colors") or [] if name not in (facts.get("spot_colors") or [])]
+    if missing:
+        issue("spot_colors", f"The PDF does not define the spot colour(s) {', '.join(missing)}; it has "
+              f"{', '.join(facts.get('spot_colors') or []) or 'none'}. Mark the cut and fold lines with the dieline "
+              "operation (spot names them) and export them (dielines include or only)",
+              expected=fields["spot_colors"], actual=facts.get("spot_colors") or [])
 
 
 def _verify_raster(facts, fields, issue, cannot):

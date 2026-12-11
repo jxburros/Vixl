@@ -1089,6 +1089,8 @@ def export_one(
                                               "and figures (alt text) in reading order")] = False,
     psd_text: Annotated[Literal["editable", "pixels"] | None, Field(
         description="PSD: text as pixel layers only (default) or plain text also as editable type layers")] = None,
+    dielines: Annotated[Literal["include", "exclude", "only"] | None, Field(
+        description="Dieline layers (cut, fold, perf): include (default), exclude (artwork alone) or only")] = None,
     values: Annotated[dict | None, Field(description="Form field values by key: a filled copy")] = None,
     fill_mode: Literal["flatten", "editable"] = "flatten",
     alpha: Annotated[Literal["auto", "keep", "flatten"], Field(
@@ -1124,6 +1126,8 @@ def export_one(
                    tagged=tagged, presenter=presenter, title=title, max_bytes=max_bytes, isolate=isolate, padding=padding)
     if psd_text is not None:
         options["psd_text"] = psd_text
+    if dielines is not None:
+        options["dielines"] = dielines
     if check or spec is not None:
         options.update(check=check, spec=spec)
     return export_file(session, path, overwrite, document, **options)

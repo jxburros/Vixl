@@ -68,6 +68,7 @@ def check_state(project, state):
         require(isinstance(allowed, list) and len(allowed) <= 512 and all(isinstance(x, str) for x in allowed), "Invalid overlap intent", "invalid_project")
         require(isinstance(layer.get("allow_crop", False), bool), "Invalid crop intent", "invalid_project")
         require(isinstance(layer.get("color_vision_safe", False), bool), "Invalid color vision intent", "invalid_project")
+        require(layer.get("dieline", "cut") in ("cut", "fold", "perf"), "Invalid dieline role", "invalid_project")
         require(isinstance(layer.get("detached_ok", False), bool), "Invalid detached intent", "invalid_project")
         require(isinstance(layer.get("literal_text", False), bool), "Invalid literal text intent", "invalid_project")
         require(layer.get("priority", "required") in LAYER_PRIORITIES, "Invalid layer priority", "invalid_project")

@@ -36,7 +36,7 @@ end-to-end walkthroughs live in the [tutorials](../README.md#learn-by-making).
 | [Looks](finishing/looks.md) | Finishing flat shapes in one operation |
 | [Scene atmosphere and motifs](finishing/atmosphere.md) | Light, haze and repeated motifs |
 | [Irregularity and torn edges](finishing/irregular.md) | Imperfect edges and torn paper |
-| [Color language and print output](finishing/color-and-print.md) | Color spaces, print profiles and proofing |
+| [Color language and print output](finishing/color-and-print.md) | Color spaces, print profiles, proofing, and dielines (cut, fold and perforation lines) |
 
 ## Text (`text/`)
 

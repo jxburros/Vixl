@@ -58,6 +58,7 @@ def export(
     svg_document=True,
     tagged=False,
     psd_text=None,
+    dielines="include",
 ):
     """Render and encode. ``color_space='cmyk'`` separates JPEG/TIFF/PDF output (ICC profile
     bytes in ``icc_profile`` for press-accurate separation, else device-naive GCR with
@@ -78,7 +79,9 @@ def export(
     plus ``padding`` pixels on a transparent canvas, in any format. SVG output embeds the document it shows (its layers,
     and the images and fonts they use) so that importing the SVG gives back the same editable layers;
     ``svg_document=False`` leaves it out. ``tagged=True`` writes a tagged PDF: a structure tree in reading order
-    (``pdf_structure``); the default leaves the PDF untagged, byte for byte as before."""
+    (``pdf_structure``); the default leaves the PDF untagged, byte for byte as before. ``dielines`` says what
+    happens to dieline layers (``dieline.py``) in PDF, SVG, HTML and image exports: ``include`` (default), ``exclude``
+    (the artwork alone) or ``only`` (the die drawing alone)."""
     require(isinstance(overwrite, bool), "overwrite must be true or false", field="overwrite")
     require(path is None or overwrite or not Path(path).exists(),
             "Export output already exists; pass overwrite=True to replace it", "output_exists", field="path")
@@ -95,6 +98,10 @@ def export(
         timeline = project.state.get("timeline") or default_timeline()
         project = project_at(project, parse_time(time, timeline["duration"], timeline.get("markers")))
     require(svg_policy in ("appearance", "strict"), "SVG policy must be appearance or strict")
+    from .dieline import MODES as DIELINE_MODES, filtered as dieline_view
+
+    require(dielines in DIELINE_MODES, f"dielines is one of {', '.join(DIELINE_MODES)}", field="dielines",
+            allowed=list(DIELINE_MODES))
     if isolate is not None:
         require(not pages and page != "all", "isolate exports one page; pass page, not pages", field="isolate")
         require(padding is None or 0 <= finite(padding, "padding", 0, 4096), "padding is 0-4096 px", field="padding")
@@ -130,6 +137,9 @@ def export(
         require(not (artboard or comp or profile or time is not None),
                 "Page contact sheets do not take artboard, comp, profile or time", field="page")
     require(fill_mode in ("flatten", "editable"), "fill_mode must be flatten or editable", field="fill_mode")
+    require(dielines == "include" or not (sheet or fillable or fill_mode == "editable"),
+            "dielines exclude/only applies to one page or a plain PDF, not a contact sheet or a fillable form",
+            field="dielines")
     if fillable or fill_mode == "editable":
         # A fillable PDF: Vixl's artwork with AcroForm fields on top (prefilled with ``values``).
         require((format or "").upper() == "PDF" or suffix == ".pdf" or (not format and not suffix),
@@ -172,6 +182,11 @@ def export(
         return data
     from .plugins import first as plugin_first
 
+    require(dielines == "include" or (
+        (format or suffix.lstrip(".")).upper() not in ("PSD", "PPTX", "FIGMA", "TTF", "OTF", "WOFF", "WOFF2", "VIXL")
+        and not str(path or "").lower().endswith(".figma.json")),
+            "dielines exclude/only applies to PDF, SVG, HTML and image exports; for other formats hide the dieline "
+            "layers first", field="dielines")
     exported = plugin_first("export-format", project, path, (format or suffix.lstrip(".")).lower(), report,
                             pages=pages, page=page, artwork=artwork, isolate=isolate, variables=variables)
     if exported is not None:
@@ -225,13 +240,15 @@ def export(
         data = export_pdf(project, path, pages=pages or ([page] if page is not None else None), content=content,
                           dpi=dpi, background=background, color_space=color_space, separation=separation,
                           jpeg_quality=int(quality) if quality_given else None, title=title, report=report,
-                          tagged=bool(tagged))
+                          tagged=bool(tagged), dielines=dielines)
         if report is not None:
             report["content_reason"] = ("requested with pdf_content" if pdf_content else
                                         "default: vector, with images only for what PDF cannot draw (see raster_fallbacks)")
         return data
     if not sheet and (page is not None or paged):
         project = view_page(project, page)
+    if dielines != "include":
+        project = dieline_view(project, dielines)
     resample = Image.Resampling.NEAREST if sampling == "nearest" else Image.Resampling.LANCZOS
     require(path is None or Path(path).suffix.lower() != ".vixl", "Cannot export over a Vixl project")
     finite(scale, "scale", 0.01, 16)

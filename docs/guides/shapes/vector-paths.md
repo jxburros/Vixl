@@ -256,6 +256,11 @@ handles equal in length. `path-simplify` reduces nodes by a pixel `tolerance`;
   so it stays unfilled in every render and export. Parts the distance does not join stay separate
   contours; the result's `die_cut` report and the layer's `die_cut.pieces` count them. `threshold`
   (0-1, default 0.5) sets which opacity counts as ink and `smooth` (default 1 px) rounds pixel steps.
+  The line is a cut [dieline](../finishing/color-and-print.md#dielines-cut-fold-and-perforation-lines): a PDF
+  export draws it in the spot colour `CutContour` (or `spot`) on its own layer, and the print check verifies
+  that artwork reaching it continues `bleed` px past it.
+- `dieline`: mark shape layers (`targets`) as `cut`, `fold` or `perf` lines, or add one through canvas `points`.
+  See [dielines](../finishing/color-and-print.md#dielines-cut-fold-and-perforation-lines).
 - `outline-stroke`: convert visible strokes into filled paths. Different paints produce separate layers.
 - `round-corners`: round every path corner with `radius`.
 - `pathfinder`: adds `exclude` (XOR), `minus-back` (last operand minus earlier operands),

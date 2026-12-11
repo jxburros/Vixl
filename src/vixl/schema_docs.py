@@ -185,6 +185,7 @@ SUMMARIES = {
     "chart-emphasis": "Make chosen categories of a chart stand out: keep their colours, mute the rest, add a callout; data edits keep it.",
     "table": "Draw a table from rows or a CSV as vector layers (aligned columns, header, rules), or restyle one with target.",
     "die-cut": "Add a sticker cut line: the union of the targets' ink outline, grown by a distance, as a stroked path.",
+    "dieline": "Mark shape layers as cut, fold or perforation dielines, or add a dieline through points; PDF export keeps each kind on its own spot colour and layer.",
     "path-split": "Cut a filled path into two named parts along a polygon or line, optionally overlapping the cut.",
     "key-value-list": "Draw a key-value list (labels left, values and shares right-aligned, rules between rows) as text layers, or restyle one with target.",
     "table-data": "Edit a table's rows in place (cells, rows, columns, CSV reload) and redraw it, keeping layer IDs.",

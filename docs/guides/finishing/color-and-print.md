@@ -88,7 +88,96 @@ Without a profile, CMYK uses a predictable device-naive separation with gray-com
 - raster images below `--min-ppi` (default 200) at the canvas dpi;
 - type smaller than 6 pt;
 - text outside the live area (bleed + safe inset);
-- layers that stop at the trim instead of extending into the bleed.
+- layers that stop at the trim instead of extending into the bleed;
+- artwork that reaches a cut dieline without continuing the bleed past it, and dielines that would export as
+  pixels (see [dielines](#dielines-cut-fold-and-perforation-lines)).
+
+## Dielines: cut, fold and perforation lines
+
+A dieline is the drawing a cutter or die maker works from: where the knife cuts, where the sheet is creased and
+where it is perforated. In Vixl it is an ordinary stroked shape layer that carries a role, `dieline: "cut"`,
+`"fold"` or `"perf"`. On screen and in image exports it draws as the stroke it is. The role changes how it is
+exported to PDF and what the print check verifies.
+
+Three operations write dielines:
+
+| Operation | What it draws |
+| --- | --- |
+| [`die-cut`](../shapes/vector-paths.md#constructive-paths) | A cut line around the ink of the target layers, grown by a distance (a sticker or label outline). |
+| `dieline` | Marks shape layers you drew (`targets`) as cut, fold or perf lines, or adds a line through canvas `points` (`closed` for an outline). `kind: "none"` makes a layer an ordinary shape again. |
+| `dieline-net` | A whole packaging net from the finished size: `folded-card` (a sheet in 2–8 equal panels), `sleeve` (glue flap, front, side, back, side) or `box` (a straight tuck-end carton). One cut layer (`NAME-cut`, a single closed outline) and one fold layer (`NAME-fold`). |
+
+```bash
+vixl new 2700x2700 --dpi 300 --background white -o carton.vixl
+vixl -p carton.vixl dieline-net box --width 60 --height 90 --depth 25 --unit mm
+vixl -p carton.vixl dieline --points 300,200 900,200 --kind perf --name tear-strip
+vixl -p carton.vixl check --checks print
+vixl -p carton.vixl export carton.pdf --cmyk            # artwork and dielines, each on its own plate and layer
+vixl -p carton.vixl export carton-die.pdf --dielines only
+vixl -p carton.vixl export carton-art.pdf --cmyk --dielines exclude
+```
+
+`dieline-net` centres the net on the canvas (or puts it at `x`, `y`), takes sizes in `px`, `mm`, `cm` or `in`
+(physical units need a canvas dpi) and refuses a net that does not fit: make the canvas the net's size plus the
+bleed on every side. Its result lists every panel with its canvas box (`dieline_net[0].panels`: `front`, `back`,
+`side-1`, `side-2`, `glue-flap`, and for a box `top`, `top-tuck`, `bottom`, `bottom-tuck`), so artwork can be
+placed panel by panel. For a box, `flap` and `tuck` set the glue flap width and the tuck flap length.
+
+**The look.** `dieline` gives the layers it marks the conventional appearance: no fill, a 1 px line, magenta
+`#ec008c` for a cut, dashed cyan `#00aeef` for a fold and dotted orange `#f7941d` for a perforation. `stroke`
+and `stroke_width` override it, and `restyle: false` keeps a layer as you drew it. The colours are for people; the
+PDF does not depend on them.
+
+**PDF: separate plates and layers.** Each dieline is drawn in a named spot colour (a `/Separation` colour space)
+set to overprint, inside an optional content group (a PDF layer) of the same name:
+
+| Role | Spot colour and PDF layer |
+| --- | --- |
+| `cut` | `CutContour` |
+| `fold` | `Crease` |
+| `perf` | `PerfCutContour` |
+
+Printers and cutters name these differently, so `spot` on `dieline` or `die-cut` sets the name a layer exports
+under (`"spot": "Thru-cut"`). Lines that share a name share one plate and one layer. The artwork stays in process
+colour outside every group, so prepress can switch the dielines off, print them as their own plate, or send that
+plate to the cutter, and because they overprint, they never knock a white line out of the art. Fold and
+perforation dashes are real dashed strokes along the centre line, not outlined pieces. The export report lists what
+was written under `dielines` (`{"CutContour": {"kind": "cut", "layers": 1}, ...}`), and a delivery spec can
+require the names: `vixl check-file carton.pdf --spec '{"spot_colors": ["CutContour", "Crease"]}'`.
+
+A page that exports as one image (`--pdf-content raster`, or a page with blend modes or adjustment layers) still
+gets its dielines as vector strokes on top of an image drawn without them. A dieline layer that itself needs
+pixels (an effect, a mask, a blend mode, a group with opacity around it) cannot be kept apart, and the print check
+says so (`dieline-flattened`).
+
+**Leaving them out.** `--dielines exclude` (`dielines="exclude"` in `vixl_export`, REST and Python) exports the
+artwork alone and `--dielines only` the die drawing alone on an empty page, for PDF, SVG, HTML and image exports
+of one page. Other formats (PowerPoint, PSD) take the layers as they are: hide them first.
+
+**Other formats.** In PNG, JPEG, WebP and TIFF a dieline is a visible stroke unless excluded; there are no plates
+in an image. In SVG it is the same stroke, with `data-vixl-dieline="cut"` (or `fold`, `perf`) on its group. In
+PowerPoint and PSD it is an ordinary shape or pixel layer. In every format it stays unfilled.
+
+**Bleed past the cut.** `vixl check --checks print` looks at every cut line that encloses an area. Where artwork
+reaches the line (ink within 2 px inside it), the artwork has to continue the bleed distance outside it,
+because a cutter drifts; where the artwork stays clear of the line (a sticker with a white border) nothing has to
+bleed. White counts as paper, not ink. The bleed is the line's own `bleed` (pixels, set by `dieline`, `die-cut` or
+`dieline-net`), else the canvas bleed, else 1/8 inch at the canvas dpi (72 without one).
+
+| Finding (`check: print`) | Severity | Meaning |
+| --- | --- | --- |
+| `dieline-bleed` | warning (review) | Artwork reaches a cut line and stops short of the bleed. `region` is the bare area, `bare` the share of the required bleed that has no ink; the message says when the cut is closer than the bleed to the canvas edge. |
+| `dieline-flattened` | warning (review) | A dieline layer would export as pixels (`reason`), so it cannot go on its own separation. |
+| `dieline-fill` | warning (review) | A dieline layer has a fill. |
+| `dieline-open` | info | A cut line encloses no area (a slit, an open path), so bleed past it is not checked. |
+
+The `overlap` check does not report a dieline crossing artwork or text.
+
+**Limits.** The nets are three simple parametric constructions for proofs and short runs: no locks, thumb cuts,
+hang tabs, crash-lock bottoms or board-thickness allowances, and no library of standard carton styles. Other
+structures are drawn as paths and marked with `dieline`, or imported as an SVG and marked. Fold lines are not
+checked against the artwork (use [role guides](../layout/guides.md#a-printers-template-guide-roles) for safe areas
+and folds). Dielines are the only spot colours Vixl writes.
 
 ## Accessibility and color vision
 
@@ -96,4 +185,4 @@ Without a profile, CMYK uses a predictable device-naive separation with gray-com
 
 ## Boundaries
 
-Documents remain 8-bit RGBA sRGB: there is no CMYK editing, spot color, overprint control, trapping or high-bit-depth pipeline. CMYK values written in documents are converted to sRGB, so exact plate values are not preserved through export; use an ICC profile for accurate separations. The one separation Vixl writes is the flat-ink film positives of the mockup workflow's [`print-art`](../output/merch-mockups.md#print-ready-art) action (a design posterized to N inks, plus a white underbase): they are not named spot-colour plates, and there is no overprint or trapping.
+Documents remain 8-bit RGBA sRGB: there is no CMYK editing, spot colour for artwork, overprint control for artwork, trapping or high-bit-depth pipeline. The exception is [dielines](#dielines-cut-fold-and-perforation-lines): cut, fold and perforation lines export to PDF as named, overprinting spot colours on their own layers. CMYK values written in documents are converted to sRGB, so exact plate values are not preserved through export; use an ICC profile for accurate separations. The one separation Vixl writes is the flat-ink film positives of the mockup workflow's [`print-art`](../output/merch-mockups.md#print-ready-art) action (a design posterized to N inks, plus a white underbase): they are not named spot-colour plates, and there is no overprint or trapping there.

@@ -6,14 +6,19 @@ The targets are drawn alone (``proxy.isolated``: ancestor groups still transform
 result is one new path layer in canvas coordinates, named ``cut-line`` by default: stroked and unfilled
 (an explicit transparent fill, so every renderer and export leaves it open), placed above the topmost
 target. Parts the distance does not join stay separate contours of the same path (``summary.pieces``).
+
+The line is a cut dieline (``dieline: "cut"``, see ``dieline.py``): PDF export draws it in its own spot colour and
+layer, and the print check verifies that artwork reaching it continues into the bleed. The ``dieline`` operation,
+which marks other layers as cut, fold or perforation lines, is registered through this module.
 """
 
 import numpy as np
 
+from . import dieline
 from .errors import require
 from .model import finite, new_layer
 
-TYPES = ("die-cut",)
+TYPES = ("die-cut", *dieline.TYPES)
 JOINS = ("round", "miter", "bevel")
 DEFAULTS = {"distance": 12, "name": "cut-line", "stroke": "#ec008c", "stroke_width": 1, "join": "round",
             "threshold": 0.5, "smooth": 1.0}
@@ -38,10 +43,17 @@ def schemas(add):
                            "(default 0.5)."),
         "smooth": field({**N, "minimum": 0, "maximum": 20}, "Blur radius in pixels before tracing, which rounds "
                         "stair steps (default 1)."),
+        "spot": field(S, "Spot-colour name the cut line is exported under in PDF (default CutContour)."),
+        "bleed": field({**N, "minimum": 0, "maximum": 1000}, "How far artwork that reaches the cut line must "
+                       "continue past it, in pixels, for the print check (default: the canvas bleed, else 1/8 inch "
+                       "at the canvas dpi)."),
     }, ["targets"], description="Add a sticker cut line: the union of the targets' ink outline, offset by a distance.")
+    dieline.schemas(add)
 
 
 def execute(project, op):
+    if op["type"] in dieline.TYPES:
+        return dieline.execute(project, op)
     from .operations import append_layer, unique_name
     from .proxy import isolated
     from .render import render, view_page
@@ -79,10 +91,14 @@ def execute(project, op):
     stroke_width = finite(settings["stroke_width"], "stroke_width", 0.1, 100)
     layer = new_layer(unique_name(project, settings["name"]), "shape", width, height, shape="path", path=data,
                       path_view=[width, height], fill="transparent", stroke=settings["stroke"],
-                      stroke_width=stroke_width, x=int(x0), y=int(y0), role="decoration",
+                      stroke_width=stroke_width, x=int(x0), y=int(y0), role="decoration", dieline="cut",
                       die_cut={"targets": [layer["id"] for layer in targets], "distance": distance,
                                "pieces": len(rings)})
     layer["allow_overlap"] = [item["id"] for item in targets][:512]
+    if op.get("spot"):
+        layer["dieline_spot"] = dieline.valid_spot(op["spot"])
+    if op.get("bleed") is not None:
+        layer["dieline_bleed"] = finite(op["bleed"], "bleed", 0, 1000)
     from .design import resolve_color
     from .render import color
 
@@ -104,6 +120,8 @@ def execute(project, op):
 
 
 def compile_command(cmd, args):
+    if cmd in dieline.TYPES:
+        return compile_dieline(args)
     if cmd not in TYPES:
         return None
     from .commands import Parser
@@ -117,5 +135,30 @@ def compile_command(cmd, args):
     p.add_argument("--join", choices=list(JOINS))
     p.add_argument("--threshold", type=float)
     p.add_argument("--smooth", type=float)
+    p.add_argument("--spot")
+    p.add_argument("--bleed", type=float)
     a = vars(p.parse_args(args))
     return {"type": "die-cut", **{k: v for k, v in a.items() if v is not None}}
+
+
+def compile_dieline(args):
+    from .commands import Parser
+
+    p = Parser(prog="vixl dieline", description="Mark shape layers as cut, fold or perf dielines, or add a line.")
+    p.add_argument("targets", nargs="*")
+    p.add_argument("--kind", choices=[*dieline.KINDS, "none"])
+    p.add_argument("--points", nargs="+", metavar="X,Y", help="A new line through these canvas points")
+    p.add_argument("--closed", action="store_true", default=None)
+    p.add_argument("--name")
+    p.add_argument("--spot")
+    p.add_argument("--bleed", type=float)
+    p.add_argument("--stroke")
+    p.add_argument("--stroke-width", type=float)
+    p.add_argument("--keep-style", dest="restyle", action="store_false", default=None)
+    a = vars(p.parse_args(args))
+    if a.get("points"):
+        try:
+            a["points"] = [[float(v) for v in pair.split(",")] for pair in a["points"]]
+        except ValueError:
+            require(False, "--points takes X,Y pairs, e.g. --points 0,300 800,300", field="points")
+    return {"type": "dieline", **{k: v for k, v in a.items() if v not in (None, [])}}

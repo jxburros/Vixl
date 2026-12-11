@@ -82,7 +82,7 @@ Contrast rules the checks enforce: body text ≥ 4.5:1; large text (24 px, or 18
 vixl_export(path="flyer.pdf", color_space="cmyk", ink_limit=300)                 # GCR separation
 vixl_export(path="flyer.pdf", color_space="cmyk", icc_profile="profiles/press.icc")  # printer profile
 vixl_render(proof=true)                                                       # soft proof
-vixl_check(checks=["print"])                # ink coverage, low ppi images, < 6 pt type, live area, bleed
+vixl_check(checks=["print"])                # ink coverage, low ppi images, < 6 pt type, live area, bleed, dielines
 vixl_export(path="favicon.ico", icon_sizes=[16, 32, 48])
 vixl_export(kind='icons', path="icons", icon_set="all")   # web/apple/android/windows sets + manifest
 ```
