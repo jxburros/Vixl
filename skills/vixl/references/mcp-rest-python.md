@@ -130,9 +130,12 @@ timeline, or the saved-frame animation when the document has frames and no timel
 
 ### vixl_reference
 
-`vixl_reference()` is the first call for an open brief: the start-here recipe and every kind of work.
+`vixl_reference(BRIEF)` is the first call when you know what to make; `vixl_reference()` lists the kinds of work with
+the start-here recipe.
 `vixl_reference("a mascot for a coffee brand")` (a kind or free text) returns the approach, operations, layouts,
-looks, styles, a working example and `motifs`; its rolled `direction` favours palettes with the moods the brief's
+looks, styles, a working example and `motifs`, and under `first_build` what the first build needs (the loop's three
+calls, the canvas, the first layout's slots, the main operations' fields, craft notes, the checks and the export
+call), so no other reference call has to precede the first `vixl_apply`; its rolled `direction` favours palettes with the moods the brief's
 words imply (`direction.mood_source: "brief"`, `brief_moods`, `mood_words`) and suggests the motif to draw
 (`motif_suggestion`, no layers added); a guidance name (`finishing`, `testing`, `batches`, `checks`,
 `exports`, `looping-motion` …) returns its text. Topics with `name` (and `options`):
@@ -147,7 +150,9 @@ schema, `limit=5` operations by keyword score with `more: N`, gotchas filtered b
 `palettes`, `templates`, `containers`, `guidance`, `objects`, `house-style` (`templates` and `containers` with `name` give the required slots and image specs), `guide` (`name`: a kind of work or brief, `seed`,
 `variety`, `detail="brief"` for the first step only; also on a brief given as the topic) and any tool name with actions (its actions and options; not `vixl_job`).
 `vixl_check` also takes `style=` (and `checks=["style"]`) to evaluate a style's rules. A guide for a kind or brief also
-names `containers` that suit it and a `create` object for `vixl_apply(create=…)`. Every result carries
+names `containers` that suit it and a `create` object for `vixl_apply(create=…)`. `vixl_document(action='create')`
+with a `purpose` (or a size that implies one) returns `start`: the rolled layout, its slots, the rolled palette and
+type scale, margin, safe area and the next call. Every result carries
 `schema_version` (release + operation-schema hash); send it back as `if_version` and an unchanged reference returns
 `{unchanged: true}`.
 

@@ -200,6 +200,7 @@ Built-in guidance now covers `overall`, `minimal`, `editorial`, `playful`, `logo
 
 Layouts are text compositions, which is why open requests drift toward posters. For icons, characters, scenes, patterns,
 mandalas and diagrams, `vixl_reference(brief)` (CLI `vixl guide BRIEF`) names the approach, operations, layouts, looks and
-styles for the kind of work and gives a runnable example; see [looks](../finishing/looks.md) and [styles](styles.md).
+styles for the kind of work and gives a runnable example, with the first layout's slots, the operation fields, the
+checks and the export call under `first_build`; see [looks](../finishing/looks.md) and [styles](styles.md).
 
 Layouts are a starting structure, not a finished design: inspect, check and refine them. For open-ended briefs, applying a layout first prevents the common failure modes of unconstrained generation (no hierarchy, crowded edges, low contrast, arbitrary sizes).

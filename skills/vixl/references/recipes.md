@@ -3,7 +3,8 @@
 Vixl is a headless design engine for AI agents; people can drive the same interfaces. See [new resources and SVG](resources.md) for 0.11 additions.
 
 Each recipe is a single atomic batch where possible. Use them with MCP `vixl_apply`,
-`vixl apply ops.json`, REST `POST /operations`, or `Project.apply`. Always preview afterwards.
+`vixl apply ops.json`, REST `POST /operations`, or `Project.apply`. Over MCP pass `check=true, preview=true` with
+the batch, so the same call checks the result and shows it.
 
 ## Minimal examples
 
@@ -21,25 +22,24 @@ vixl_apply(operations=[
   {"type":"text","name":"title","text":"AFTER HOURS","size":120,"color":"#f6ecd7"},
   {"type":"constrain","target":"title","constraints":{"center-x":"canvas.center-x","bottom":"canvas.bottom-120"}},
   {"type":"layer-style","target":"title","name":"drop-shadow","settings":{"blur":8,"dy":6,"opacity":0.6}}
-])
-vixl_check(safe_area="5%")                              # overlap, contrast, bounds, legibility
-vixl_render()
+], check=true, preview=true)                            # the edit, the check (overlap, contrast, bounds, legibility) and a preview
+vixl_apply(operations=[{"type":"move","target":"title","y":900}], check=true, preview=true)   # every later edit the same way
 vixl_export(path="poster.png")
-# or check and look in the same call as an edit:
-vixl_apply(operations=[{"type":"move","target":"title","y":900}], check=true, preview=true)
+# closer tests and looks are separate calls only when needed:
+vixl_check(safe_area="5%") ; vixl_render(region=[0, 750, 1080, 600], max_width=1080, max_height=600)
 ```
 
 **MCP, from a brief** ("make a launch post for our spring collection")
 
 ```text
-vixl_document(action='create', path="spring.vixl", size="instagram-portrait")
+vixl_document(action='create', path="spring.vixl", size="instagram-portrait")   # returns start: the rolled layout, its slots, margins
 vixl_apply(operations=[{"type":"font-pair","pairing":"random","mood":"friendly"},   # heading + body typography
   {"type":"layout-apply","name":"split-screen","title":"Spring collection",
   "subtitle":"New colors, same perfect fit.","label":"Just landed","cta":"Shop now","palette":"spring","seed":11}])
 vixl_apply(operations=[{"type":"import-image","path":"photos/spring.jpg","name":"hero"}])   # steps[0].result.asset: "assets/…"
 vixl_apply(operations=[{"type":"replace-contents","target":"image","asset":"assets/…"},
-  {"type":"remove","target":"hero"}])                         # the photo now fills the layout's frame
-vixl_check() ; vixl_render() ; vixl_export(path="spring.png")   # check fails while blanks remain
+  {"type":"remove","target":"hero"}], check=true, preview=true)   # the photo fills the frame; check fails while blanks remain
+vixl_export(path="spring.png")
 ```
 
 **CLI** (quote `#` colors; every edit autosaves)
@@ -266,11 +266,11 @@ Redefining `brand` or `Heading` later updates every linked layer; editing `logo`
 ## Open brief → structured design (layouts)
 
 ```text
+vixl_reference('slides')                                               # layouts with slots, operation fields, checks, export
 vixl_document(action='create', path="talk.vixl", size="slide")
-vixl_reference('layouts')                                              # pick by medium and intent
 vixl_apply(operations=[{"type":"layout-apply","name":"slide-title",
-  "title":"Designing for agents","subtitle":"Jordan Lee · Product Design","caption":"Conf 2026","seed":2}])
-vixl_check() ; vixl_render()
+  "title":"Designing for agents","subtitle":"Jordan Lee · Product Design","caption":"Conf 2026","seed":2}],
+  check=true, preview=true)
 # Not right? Try another seed or pin choices, replacing the previous layout:
 vixl_apply(operations=[{"type":"layout-apply","name":"slide-title","replace":true,"seed":9,
   "title":"Designing for agents","subtitle":"Jordan Lee · Product Design","mode":"dark","type_scale":"golden"}])
