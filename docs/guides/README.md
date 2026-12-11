@@ -92,4 +92,8 @@ end-to-end walkthroughs live in the [tutorials](../README.md#learn-by-making).
 | [Check designs in CI](automation/ci.md) | The GitHub Action and local checks |
 | [Script Vixl from Python](automation/python-scripting.md) | Batch generation from a script: reruns, return values, in-memory images, saving masters |
 | [Localization](automation/localization.md) | Locale tables and strings CSVs, the locale check matrix and localized variants |
+| [400 localized variants from a CSV](automation/batch-localized-variants.md) | The job start to finish: 80 rows in five languages, checked per language and per row, with measured time |
+| [A weekly social set from a data feed](automation/weekly-social-set.md) | A CSV your script rewrites each week, three sizes, only changed rows rendered, held posts named |
+| [A print run with proofs and sign-off](automation/print-run-sign-off.md) | Merge and impose, soft proof, proof page, recorded approval and a package for the printer |
+| [Run Vixl as a service](automation/run-as-a-service.md) | The container image and `vixl host`: volume, token, limits, health check, clients and what not to expose |
 | [Creative tools and collaborative projects](automation/studio.md) | Review, custom tests and branch documents |

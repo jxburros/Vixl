@@ -21,6 +21,9 @@ to the open document); on the CLI it is `vixl merge`; REST does not serve it (it
 A multi-page document that is to be folded and stapled is a different job with the same sheets, marks and outputs:
 `booklet-impose` puts reader-order pages onto printer spreads; see [Saddle-stitched booklets](#saddle-stitched-booklets).
 
+For the job around the merge (proofs, a recorded sign-off and a package for the printer), see
+[a print run with proofs and sign-off](../automation/print-run-sign-off.md).
+
 ## The template
 
 An ordinary `.vixl` document designed at the size of one copy, with `${variables}` where the data goes. Make

@@ -365,7 +365,8 @@ The remaining routes mirror `vixl_check` and the saved-frame tools: `POST /measu
 
 `vixl host` serves documents in many workspaces to another program, such as AI Server Studio. `vixl serve` is one
 document for one person; the host is one process for a host application that holds a bearer token and keeps its own
-users apart by workspace.
+users apart by workspace. [Run Vixl as a service](../guides/automation/run-as-a-service.md) is the short setup page:
+the image, the volume, the token, the limits, a health check and what not to expose.
 
 ```bash
 python -m pip install 'vixl-engine[server]'

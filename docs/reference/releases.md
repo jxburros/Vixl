@@ -158,7 +158,7 @@ runs the automated part with `VIXL_TEST_HOST_TASK=1`):
 with `--read-only --tmpfs /tmp`. The token comes from `VIXL_HOST_TOKEN` or a file named by `VIXL_HOST_TOKEN_FILE` (a
 mounted secret); the `HEALTHCHECK` reads it the same way, since `/host/health` needs the token. Because the host is
 offline, the build fetches every content pack in `vixl.packs.PACKS` into `VIXL_PACK_DIR=/opt/vixl/packs`, each checked
-against its pinned SHA-256.
+against its pinned SHA-256. Running it is covered in [run Vixl as a service](../guides/automation/run-as-a-service.md).
 
 ```bash
 docker run -d --read-only --tmpfs /tmp -v vixl-data:/data -p 127.0.0.1:8767:8767 \
