@@ -24,6 +24,9 @@ give the address to an agent app.
   integer divide and modulo on a crafted image. No Pillow release fixes it yet (13.0.0 is the newest), and Vixl does
   not call `ImageMath`; a test fails if that changes. The exception names that one advisory and is to be removed when
   a fixed Pillow is released.
+- **pypdf 7 for the tests.** The development pin for pypdf, which the tests use to read exported PDFs back, is now
+  `>=5,<8` and the lock file has 7.4.2: 6.x carries CVE-2026-150312, fixed in 7.2.0. Vixl itself does not depend on
+  pypdf.
 
 ## 0.37.0
 
