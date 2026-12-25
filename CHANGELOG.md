@@ -18,6 +18,13 @@ give the address to an agent app.
   self-contained, reaches the CLI through the `cli-command` hook and needs no optional package. The macOS and Windows
   dialogs and shortcuts are covered by unit tests only; they have not been run on those systems yet.
 
+### Security
+
+- **Pillow advisory CVE-2026-137940 is excepted in the dependency audit.** It is a crash in Pillow's `ImageMath`
+  integer divide and modulo on a crafted image. No Pillow release fixes it yet (13.0.0 is the newest), and Vixl does
+  not call `ImageMath`; a test fails if that changes. The exception names that one advisory and is to be removed when
+  a fixed Pillow is released.
+
 ## 0.37.0
 
 A development plan pass: design checks for files from any tool, fewer calls per first build, per-release quality
