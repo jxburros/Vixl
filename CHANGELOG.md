@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.38.0
+
+A launcher for people who would rather not open a terminal: choose the workspace folder in a folder dialog, start it and
+give the address to an agent app.
+
+### Added
+
+- **Start a workspace without a terminal.** `vixl start` opens a launcher page served from your own machine: **Choose
+  folder…** opens the system folder dialog (Finder, Explorer, GNOME or KDE; the page's own folder browser where there
+  is none), **Start workspace** starts the MCP server for that folder over HTTP on `127.0.0.1:8766`, and the page
+  shows the address and a settings entry to give an agent app, plus a stdio entry for apps that start Vixl
+  themselves. Recent folders are remembered; the home folder and whole drives are refused; **Stop**, **Open folder**
+  and **Quit Vixl** do what they say. The Windows installer's Start menu shortcut now opens it (it used to run a bare
+  `vixl`), and `vixl start --shortcut` adds Vixl to the applications menu on Linux, `~/Applications` on macOS or the
+  Start menu on Windows after a pip, pipx or uv install. A plugin (`launcher`, a new plugin kind `interface`): it is
+  self-contained, reaches the CLI through the `cli-command` hook and needs no optional package. The macOS and Windows
+  dialogs and shortcuts are covered by unit tests only; they have not been run on those systems yet.
+
+### Security
+
+- **Pillow advisory CVE-2026-137940 is excepted in the dependency audit.** It is a crash in Pillow's `ImageMath`
+  integer divide and modulo on a crafted image. No Pillow release fixes it yet (13.0.0 is the newest), and Vixl does
+  not call `ImageMath`; a test fails if that changes. The exception names that one advisory and is to be removed when
+  a fixed Pillow is released.
+- **pypdf 7 for the tests.** The development pin for pypdf, which the tests use to read exported PDFs back, is now
+  `>=5,<8` and the lock file has 7.4.2: 6.x carries CVE-2026-150312, fixed in 7.2.0. Vixl itself does not depend on
+  pypdf.
+
 ## 0.37.0
 
 A development plan pass: design checks for files from any tool, fewer calls per first build, per-release quality

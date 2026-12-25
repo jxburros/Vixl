@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vixl</title>
+  <link rel="icon" type="image/svg+xml" href="__VIXL_FAVICON__" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #14161b;
+      color: #eee;
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid #40434b;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header span,
+    .muted {
+      color: #a9adb8;
+      font-size: 14px;
+    }
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 32px 24px 48px;
+    }
+    h1 {
+      font-size: 24px;
+      margin: 0 0 4px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0 0 4px;
+    }
+    p {
+      margin: 0 0 16px;
+    }
+    section {
+      background: #1c1f26;
+      border: 1px solid #40434b;
+      border-radius: 10px;
+      padding: 20px;
+      margin-top: 20px;
+    }
+    button,
+    input {
+      font: inherit;
+      color: white;
+      background: #272b34;
+      border: 1px solid #666;
+      border-radius: 6px;
+      padding: 8px 14px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) {
+      background: #323743;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    button.primary {
+      background: #2f69d9;
+      border-color: #2f69d9;
+      font-weight: 600;
+      padding: 10px 20px;
+    }
+    button.primary:hover:not(:disabled) {
+      background: #3575ee;
+    }
+    :focus-visible {
+      outline: 2px solid #a9c4ff;
+      outline-offset: 2px;
+    }
+    .folder {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      background: #14161b;
+      border: 1px solid #40434b;
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .folder div {
+      flex: 1;
+      min-width: 0;
+    }
+    .folder strong,
+    .path {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+    .path {
+      color: #a9adb8;
+      font-size: 14px;
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 16px;
+    }
+    .grow {
+      flex: 1;
+    }
+    ul {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 0;
+    }
+    li button {
+      width: 100%;
+      text-align: left;
+      background: none;
+      border-color: transparent;
+      padding: 6px 8px;
+    }
+    #status {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-weight: 600;
+    }
+    #status::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #777c88;
+    }
+    #status.running::before {
+      background: #3ecf7a;
+    }
+    #message,
+    #browser-message {
+      margin: 12px 0 0;
+      color: #ffb4a8;
+    }
+    #message:empty,
+    #browser-message:empty {
+      display: none;
+    }
+    .copy {
+      display: flex;
+      gap: 8px;
+      margin: 6px 0 16px;
+    }
+    .copy input,
+    pre {
+      flex: 1;
+      min-width: 0;
+      font: 14px ui-monospace, monospace;
+      background: #14161b;
+      border: 1px solid #40434b;
+      border-radius: 6px;
+    }
+    pre {
+      margin: 0;
+      padding: 10px 12px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .copy button {
+      align-self: flex-start;
+    }
+    summary {
+      cursor: pointer;
+      color: #a9c4ff;
+    }
+    footer {
+      margin-top: 24px;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    dialog {
+      width: min(640px, calc(100vw - 32px));
+      background: #1c1f26;
+      color: #eee;
+      border: 1px solid #666;
+      border-radius: 10px;
+      padding: 20px;
+    }
+    dialog::backdrop {
+      background: rgba(0, 0, 0, 0.6);
+    }
+    #folders {
+      height: 260px;
+      overflow: auto;
+      background: #14161b;
+      border: 1px solid #40434b;
+      border-radius: 8px;
+      padding: 4px;
+    }
+    #folders button:hover {
+      background: #272b34;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+  <header>
+    <img src="__VIXL_LOGO__" alt="Vixl" width="120" height="50" />
+    <span>Version __VIXL_VERSION__</span>
+  </header>
+  <main>
+    <h1>Start a workspace</h1>
+    <p class="muted">
+      A workspace is the folder your agent may read and write: your designs, images and exports live in it.
+    </p>
+    <div id="gone" hidden>
+      <section>
+        <h2 id="gone-title">Vixl is not running</h2>
+        <p id="gone-text" class="muted">Open Vixl again from its shortcut. You can close this tab.</p>
+      </section>
+    </div>
+    <div id="app" hidden>
+      <section aria-labelledby="folder-title">
+        <h2 id="folder-title">Workspace folder</h2>
+        <div class="folder">
+          <div>
+            <strong id="folder-name">No folder chosen yet</strong>
+            <span id="folder-path" class="path"></span>
+          </div>
+          <button id="choose">Choose folder…</button>
+        </div>
+        <div id="recent" hidden>
+          <p class="muted" style="margin: 16px 0 0">Recent folders</p>
+          <ul id="recent-list"></ul>
+        </div>
+        <div class="row">
+          <span id="status" role="status">Not started</span>
+          <span class="grow"></span>
+          <button id="open" hidden>Open folder</button>
+          <button id="stop" hidden>Stop</button>
+          <button id="start" class="primary" disabled>Start workspace</button>
+        </div>
+        <p id="message" role="alert"></p>
+      </section>
+      <section id="connect" aria-labelledby="connect-title" hidden>
+        <h2 id="connect-title">Connect your agent</h2>
+        <p class="muted">Give your agent app this address as an MCP server (HTTP).</p>
+        <div class="copy">
+          <input id="url" readonly aria-label="Workspace address" /><button data-copy="url">Copy</button>
+        </div>
+        <p class="muted" style="margin: 0">As a settings entry, for apps that keep MCP servers in a JSON file:</p>
+        <div class="copy">
+          <pre id="http-config" tabindex="0"></pre>
+          <button data-copy="http-config">Copy</button>
+        </div>
+        <details>
+          <summary>My app starts Vixl itself (Claude Desktop and others)</summary>
+          <p class="muted" style="margin: 12px 0 0">
+            Use this entry instead. It opens the same folder without this page, so you can stop the workspace here.
+          </p>
+          <div class="copy">
+            <pre id="stdio-config" tabindex="0"></pre>
+            <button data-copy="stdio-config">Copy</button>
+          </div>
+        </details>
+      </section>
+      <footer>
+        <span class="muted">Vixl keeps running after you close this tab. Quit stops the workspace too.</span>
+        <button id="quit">Quit Vixl</button>
+      </footer>
+    </div>
+  </main>
+  <dialog id="browser" aria-labelledby="browser-title">
+    <h2 id="browser-title">Choose a folder</h2>
+    <p class="muted" style="margin: 0">You are in</p>
+    <p id="browser-path" class="path" style="color: #eee; margin-bottom: 12px"></p>
+    <div class="row" id="places" style="margin: 0 0 12px"></div>
+    <ul id="folders" aria-label="Folders here"></ul>
+    <form id="new-folder" class="row" hidden>
+      <input id="new-name" class="grow" aria-label="New folder name" maxlength="120" required />
+      <button>Create</button>
+    </form>
+    <p id="browser-message" role="alert"></p>
+    <div class="row">
+      <button id="up">Up one level</button>
+      <button id="new">New folder…</button>
+      <span class="grow"></span>
+      <button id="cancel">Cancel</button>
+      <button id="use" class="primary">Use this folder</button>
+    </div>
+  </dialog>
+  <script>
+    const key = location.hash.slice(1);
+    const $ = (id) => document.getElementById(id);
+    let state = null,
+      here = null,
+      waiting = null;
+
+    async function api(path, body) {
+      const options = { cache: "no-store", headers: { "X-Vixl-Key": key } };
+      if (body !== undefined) {
+        options.method = "POST";
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(body);
+      }
+      const reply = await fetch(path, options);
+      const data = await reply.json();
+      if (!reply.ok) throw Object.assign(Error(data.message || "Something went wrong"), { status: reply.status });
+      return data;
+    }
+
+    function gone(title, text) {
+      $("app").hidden = true;
+      $("gone").hidden = false;
+      if (title) $("gone-title").textContent = title;
+      if (text) $("gone-text").textContent = text;
+    }
+
+    function render(next) {
+      state = next;
+      const running = state.status === "running";
+      const busy = !!waiting;
+      $("gone").hidden = true;
+      $("app").hidden = false;
+      $("folder-name").textContent = state.name || state.folder || "No folder chosen yet";
+      $("folder-path").textContent = state.folder || "";
+      $("status").textContent = (waiting && waiting.status) || (running ? "Running" : "Not started");
+      $("status").className = running ? "running" : "";
+      $("start").hidden = running;
+      $("start").disabled = !state.folder || busy;
+      $("stop").hidden = $("open").hidden = !running;
+      $("stop").disabled = $("open").disabled = $("choose").disabled = busy;
+      // A running workspace keeps its folder: stop it to choose another.
+      $("choose").hidden = running;
+      $("choose").textContent = (waiting && waiting.choose) || "Choose folder…";
+      $("connect").hidden = !running;
+      if (running) {
+        $("url").value = state.url;
+        $("http-config").textContent = JSON.stringify(
+          { mcpServers: { vixl: { type: "http", url: state.url } } },
+          null,
+          2,
+        );
+        $("stdio-config").textContent = JSON.stringify({ mcpServers: { vixl: state.stdio } }, null, 2);
+      }
+      const others = state.recent.filter((item) => item.path !== state.folder);
+      $("recent").hidden = running || !others.length;
+      $("recent-list").replaceChildren(
+        ...others.map((item) => {
+          const li = document.createElement("li");
+          const button = document.createElement("button");
+          const name = document.createElement("strong");
+          const path = document.createElement("span");
+          name.textContent = item.name;
+          path.textContent = item.path;
+          path.className = "path";
+          button.append(name, path);
+          button.disabled = busy;
+          button.onclick = () => act(() => api("/api/choose", { folder: item.path }));
+          li.append(button);
+          return li;
+        }),
+      );
+    }
+
+    // One action at a time. ``call`` answers the new state (or nothing); ``labels`` are shown while it runs.
+    async function act(call, labels) {
+      if (waiting || !state) return;
+      waiting = labels || {};
+      $("message").textContent = "";
+      render(state);
+      try {
+        const next = await call();
+        waiting = null;
+        render(next || state);
+      } catch (error) {
+        waiting = null;
+        if (!error.status) return gone();
+        render(state);
+        $("message").textContent = error.message;
+      }
+    }
+
+    async function choose() {
+      if (!state.native_picker) return browse(state.start_in);
+      let result;
+      await act(
+        async () => {
+          const picked = await api("/api/pick", {});
+          result = picked.result;
+          return picked.state;
+        },
+        { choose: "Waiting for the folder window…" },
+      );
+      if (result === "unavailable") browse(state.start_in);
+      if (result === "busy") $("message").textContent = "The folder window is already open. Look behind this one.";
+    }
+
+    // The page's own folder browser, for systems without a folder dialog.
+    async function browse(path) {
+      $("browser-message").textContent = "";
+      try {
+        here = await api("/api/folders" + (path ? "?path=" + encodeURIComponent(path) : ""));
+      } catch (error) {
+        if (!here) here = await api("/api/folders");
+        $("browser-message").textContent = error.message;
+      }
+      $("browser-path").textContent = here.path;
+      $("up").disabled = !here.parent;
+      $("new-folder").hidden = true;
+      const entry = (item, label) => {
+        const button = document.createElement("button");
+        button.textContent = label || item.name;
+        button.onclick = () => browse(item.path);
+        return button;
+      };
+      $("places").replaceChildren(...here.places.map((item) => entry(item)));
+      $("folders").replaceChildren(
+        ...here.folders.map((item) => {
+          const li = document.createElement("li");
+          li.append(entry(item, "📁 " + item.name));
+          return li;
+        }),
+      );
+      if (!here.folders.length) {
+        const li = document.createElement("li");
+        li.textContent = "No folders in here.";
+        li.className = "muted";
+        li.style.padding = "8px";
+        $("folders").append(li);
+      }
+      if (!$("browser").open) $("browser").showModal();
+    }
+
+    $("choose").onclick = choose;
+    $("start").onclick = () => act(() => api("/api/start", { folder: state.folder }), { status: "Starting…" });
+    $("stop").onclick = () => act(() => api("/api/stop", {}), { status: "Stopping…" });
+    $("open").onclick = () => act(async () => void (await api("/api/open", {})));
+    $("quit").onclick = async () => {
+      try {
+        await api("/api/quit", {});
+      } catch (error) {}
+      gone("Vixl has stopped", "The workspace is closed. Open Vixl again from its shortcut when you need it.");
+    };
+    $("up").onclick = () => here.parent && browse(here.parent);
+    $("cancel").onclick = () => $("browser").close();
+    $("new").onclick = () => {
+      $("new-folder").hidden = false;
+      $("new-name").value = "";
+      $("new-name").focus();
+    };
+    $("new-folder").onsubmit = async (event) => {
+      event.preventDefault();
+      try {
+        const made = await api("/api/folder", { parent: here.path, name: $("new-name").value });
+        await browse(made.path);
+      } catch (error) {
+        $("browser-message").textContent = error.message;
+      }
+    };
+    $("use").onclick = async () => {
+      try {
+        render(await api("/api/choose", { folder: here.path }));
+        $("message").textContent = "";
+        $("browser").close();
+      } catch (error) {
+        $("browser-message").textContent = error.message;
+      }
+    };
+    document.querySelectorAll("[data-copy]").forEach((button) => {
+      button.onclick = async () => {
+        const source = $(button.dataset.copy);
+        try {
+          await navigator.clipboard.writeText(source.value || source.textContent);
+        } catch (error) {
+          // No clipboard permission: select the text so Ctrl+C or Cmd+C copies it.
+          if (source.select) source.select();
+          else getSelection().selectAllChildren(source);
+          return;
+        }
+        button.textContent = "Copied";
+        setTimeout(() => (button.textContent = "Copy"), 1500);
+      };
+    });
+
+    async function refresh() {
+      if (waiting || !$("gone").hidden) return;
+      try {
+        const next = await api("/api/state");
+        if (!waiting) render(next);
+      } catch (error) {
+        if (!waiting) gone();
+      }
+    }
+    if (key) {
+      api("/api/state").then(render, () => gone());
+      setInterval(refresh, 2000);
+    } else gone("Open Vixl from its shortcut", "This address needs the key Vixl adds when it opens the page.");
+  </script>
+</html>

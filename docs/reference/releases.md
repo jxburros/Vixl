@@ -12,7 +12,7 @@ Vixl is a headless design engine for AI agents; people can drive the same interf
 
 Python and the engine dependencies are bundled. The installer requires no administrator privileges. It installs to `%LOCALAPPDATA%\Programs\Vixl` and prepends its `bin` directory to your **user** PATH, preserving the other entries. That PATH entry is the primary mechanism, but processes that were already running keep their old environment.
 
-So that existing terminals and AI agents (for example an agent spawned by a desktop app that was open during installation) can run `vixl` at once, the installer also copies the launcher to `%LOCALAPPDATA%\Microsoft\WindowsApps\vixl.exe`. Windows 10/11 puts that folder on the user PATH by default, so running processes already search it. The copy is made only when the folder exists and is on PATH, and never over another program's `vixl.exe`: an existing file there is replaced only if it is byte-identical to the launcher of the Vixl installation being upgraded. The uninstaller removes the copy only if it still matches the installed launcher. The copy is an `.exe` (not a `.cmd` shim) because Git Bash does not find commands by `.cmd` extension. It locates the installation through `VIXL_HOME` if set, then the installer's `HKCU\Software\Vixl\InstallRoot` record, then `%LOCALAPPDATA%\Programs\Vixl`. It supplies a Start menu shortcut and a normal Windows uninstaller. Windows x64 is the current installer target; macOS/Linux users can continue using the Python package. WSL is a separate Linux environment, not the Windows installation.
+So that existing terminals and AI agents (for example an agent spawned by a desktop app that was open during installation) can run `vixl` at once, the installer also copies the launcher to `%LOCALAPPDATA%\Microsoft\WindowsApps\vixl.exe`. Windows 10/11 puts that folder on the user PATH by default, so running processes already search it. The copy is made only when the folder exists and is on PATH, and never over another program's `vixl.exe`: an existing file there is replaced only if it is byte-identical to the launcher of the Vixl installation being upgraded. The uninstaller removes the copy only if it still matches the installed launcher. The copy is an `.exe` (not a `.cmd` shim) because Git Bash does not find commands by `.cmd` extension. It locates the installation through `VIXL_HOME` if set, then the installer's `HKCU\Software\Vixl\InstallRoot` record, then `%LOCALAPPDATA%\Programs\Vixl`. It supplies a Start menu shortcut and a normal Windows uninstaller. The shortcut runs `vixl start`, the [launcher page](interfaces.md#start-a-workspace-without-a-terminal) for choosing a workspace folder and starting it, in a minimized console window; an installation made by an older installer keeps its old shortcut (a bare `vixl`) until the installer runs again. Windows x64 is the current installer target; macOS/Linux users can continue using the Python package. WSL is a separate Linux environment, not the Windows installation.
 
 The first installer is not Authenticode-signed: a Windows publisher/SmartScreen warning may appear. The repository currently has no signing certificate configured. Download from the official repository's Releases page. `SHA256SUMS.txt` is provided for artifact verification; checksums do not constitute an independent publisher signature.
 
@@ -108,8 +108,8 @@ To publish a stable release:
 3. Tag the reviewed commit with its exact version and push the tag:
 
    ```bash
-   git tag v0.37.0 <reviewed-commit>
-   git push origin v0.37.0
+   git tag v0.38.0 <reviewed-commit>
+   git push origin v0.38.0
    ```
 
 4. The tag workflow re-runs tests, checks tag/package-version consistency and builds the distributions. The publish job then waits in the protected `release` environment until a required reviewer approves the deployment (Actions run, **Review deployments**). Approve only a run whose commit and version you reviewed. After approval it creates a **draft** GitHub release. It uploads every artifact before publishing it as the latest stable release. No release becomes visible to the updater while files are still being uploaded.
@@ -162,7 +162,7 @@ against its pinned SHA-256. Running it is covered in [run Vixl as a service](../
 
 ```bash
 docker run -d --read-only --tmpfs /tmp -v vixl-data:/data -p 127.0.0.1:8767:8767 \
-  -e VIXL_HOST_TOKEN="$VIXL_HOST_TOKEN" ghcr.io/jxburros/vixl:0.37.0
+  -e VIXL_HOST_TOKEN="$VIXL_HOST_TOKEN" ghcr.io/jxburros/vixl:0.38.0
 ```
 
 `.github/workflows/container.yml` builds both tags on a `v*` tag push (also `workflow_dispatch` with a version, and

@@ -1,0 +1,113 @@
+"""A clickable launcher for ``vixl start``: an applications-menu entry on Linux, an app in ~/Applications on macOS,
+a Start menu shortcut on Windows. The Windows installer adds its own; this is for pip, pipx and uv installs."""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+NAME = "Vixl"
+COMMENT = "Start a Vixl workspace"
+BUNDLE_ID = "com.vixl.launcher"
+
+# Target and arguments arrive in the environment, so no path is ever part of the script.
+WINDOWS_LINK = """$shell = New-Object -ComObject WScript.Shell
+$link = $shell.CreateShortcut($env:VIXL_LINK_PATH)
+$link.TargetPath = $env:VIXL_LINK_TARGET
+$link.Arguments = $env:VIXL_LINK_ARGUMENTS
+$link.Description = $env:VIXL_LINK_COMMENT
+$link.WindowStyle = 7
+$link.Save()"""
+
+
+def self_command(*, environ=None, which=None, frozen=None, executable=None):
+    """The command that runs this Vixl from anywhere, as an argument list with absolute paths."""
+    import shutil
+
+    environ = os.environ if environ is None else environ
+    which = which or shutil.which
+    frozen = getattr(sys, "frozen", False) if frozen is None else frozen
+    executable = executable or sys.executable
+    if frozen:
+        # The installed launcher is stable across updates; the runtime beside this process is one version of it.
+        root = environ.get("VIXL_MANAGED_ROOT") or environ.get("VIXL_HOME")
+        stable = Path(root) / "bin" / "vixl.exe" if root else None
+        return [str(stable if stable and stable.is_file() else executable)]
+    beside = Path(executable).parent / ("vixl.exe" if os.name == "nt" else "vixl")
+    if beside.is_file():
+        return [str(beside)]
+    found = which("vixl")
+    return [str(Path(found).resolve())] if found else [str(executable), "-m", "vixl"]
+
+
+def quoted(word):
+    """One word of a desktop-entry Exec line (the specification's quoting rules)."""
+    escaped = "".join("\\" + char if char in '"`$\\' else char for char in word).replace("%", "%%")
+    return f'"{escaped}"' if escaped != word or any(char in word for char in " \t'><~|&;*?#()") else word
+
+
+def desktop_entry(command, icon=None):
+    lines = ["[Desktop Entry]", "Type=Application", f"Name={NAME}", f"Comment={COMMENT}",
+             "Exec=" + " ".join(quoted(word) for word in [*command, "start"]), "Terminal=false",
+             "Categories=Graphics;", "StartupNotify=false"]
+    if icon:
+        lines.insert(5, f"Icon={icon}")
+    return "\n".join(lines) + "\n"
+
+
+def app_bundle(command):
+    """The two files of a minimal macOS app: ``(Info.plist text, executable script text)``."""
+    import plistlib
+    import shlex
+
+    from ... import __version__
+
+    plist = plistlib.dumps({
+        "CFBundleName": NAME, "CFBundleDisplayName": NAME, "CFBundleIdentifier": BUNDLE_ID,
+        "CFBundleExecutable": NAME, "CFBundlePackageType": "APPL", "CFBundleShortVersionString": __version__,
+        "CFBundleVersion": __version__,
+        # No Dock icon: the script starts a server and opens the browser, and has no window of its own.
+        "LSUIElement": True,
+    }).decode("utf-8")
+    script = "#!/bin/sh\nexec " + " ".join(shlex.quote(word) for word in [*command, "start"]) + "\n"
+    return plist, script
+
+
+def install(*, platform=None, home=None, environ=None, command=None, run=None):
+    """Write (or refresh) the shortcut for this platform and report where it is."""
+    from ...errors import require
+
+    platform = sys.platform if platform is None else platform
+    environ = os.environ if environ is None else environ
+    home = Path(home or Path.home())
+    command = command or self_command(environ=environ)
+    if platform == "darwin":
+        app = home / "Applications" / f"{NAME}.app"
+        plist, script = app_bundle(command)
+        (app / "Contents" / "MacOS").mkdir(parents=True, exist_ok=True)
+        (app / "Contents" / "Info.plist").write_text(plist, encoding="utf-8", newline="\n")
+        binary = app / "Contents" / "MacOS" / NAME
+        binary.write_text(script, encoding="utf-8", newline="\n")
+        binary.chmod(0o755)
+        return {"shortcut": str(app), "open": f"Open {NAME} from the Applications folder in your home folder, or "
+                                              "with Spotlight"}
+    if platform == "win32":
+        base = environ.get("APPDATA")
+        require(base, "APPDATA is not set, so the Start menu folder is unknown", "unsupported")
+        link = Path(base) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / f"{NAME}.lnk"
+        link.parent.mkdir(parents=True, exist_ok=True)
+        done = (run or subprocess.run)(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
+             WINDOWS_LINK], capture_output=True, stdin=subprocess.DEVNULL,
+            env={**environ, "VIXL_LINK_PATH": str(link), "VIXL_LINK_TARGET": command[0],
+                 "VIXL_LINK_ARGUMENTS": subprocess.list2cmdline([*command[1:], "start"]),
+                 "VIXL_LINK_COMMENT": COMMENT})
+        require(done.returncode == 0, "Windows could not create the Start menu shortcut", "unsupported")
+        return {"shortcut": str(link), "open": f"Open {NAME} from the Start menu"}
+    data = Path(environ.get("XDG_DATA_HOME") or home / ".local" / "share")
+    entry = data / "applications" / "vixl.desktop"
+    entry.parent.mkdir(parents=True, exist_ok=True)
+    icon = Path(__file__).resolve().parents[2] / "data" / "brand" / "favicon-dark.svg"
+    entry.write_text(desktop_entry(command, icon if icon.is_file() else None), encoding="utf-8", newline="\n")
+    entry.chmod(0o755)
+    return {"shortcut": str(entry), "open": f"Open {NAME} from your applications menu"}

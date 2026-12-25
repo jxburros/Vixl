@@ -449,6 +449,7 @@ IDs are stable: a row keeps its ID when it moves to another tier.
 | QA-20 | Enforce a brand's rules (brand fonts only, palette within a tolerance, logo clear space and minimum size) | `brand.json` `fonts.allowed`, `colors.strict`, `logo`, `logo.variants`; `vixl_check` brand, or a suite `design` rule | 3–6 · 1 | Was 10–20 calls with hand-written suite rules. Since 0.32, `logo.variants` names the backgrounds each logo variant is approved on, and a variant on another background is a `fix`. |
 | COL-02 | Fork a branch, edit it and see its status | `vixl_apply(workflow=…)` branch-fork/branch-status | 3–4 · 1 |  |
 | AGT-10 | Connect an MCP client to a workspace | `vixl mcp --workspace .` | config · 1–3 |  |
+| AGT-50 | Start a workspace without a terminal: choose its folder in the system folder dialog, start it and copy the address for the agent | `vixl start` (**Vixl** in the Start menu on Windows; `vixl start --shortcut` adds a menu entry elsewhere) | config · <1 | Since 0.38; a local page on loopback, the MCP server over HTTP on port 8766; refuses the home folder; see [interfaces](reference/interfaces.md#start-a-workspace-without-a-terminal). |
 | AGT-11 | Display a design inline in a notebook | `Project.show()` | 1–2 · <1 |  |
 | AGT-30 | Embed Vixl in another app through REST with auth | `vixl host --root DIR`: workspaces, documents by id with revisions, compose, check and export jobs | 3–10 · 1–3 | [server] Was T5 (1–3 days dev on `vixl serve`); since `vixl host` (0.32) the app calls a documented contract (`vixl host --schema`). |
 | AGT-46 | Let a host application's own AI gateway do every AI step | `vixl host --provider studio --provider-url URL --provider-token-env ENV`; `POST /w/{ws}/documents/{id}/ai` | 1–2 · <1 | [server] Since 0.32; the gateway contract is Vixl's proposal until Studio publishes one. `X-Call-Context` is echoed for attribution. |
@@ -782,7 +783,7 @@ note the version.
 | BLK-04 | High-bit-depth (16/32-bit) editing | Not implemented (RGBA8) | – |
 | BLK-26 | Print or photo professional pipeline end to end: RAW development, 16-bit retouching, spot plates and trapping, then press files | Partial: layout, print checks, ICC-managed CMYK export and soft proofs work on 8-bit sRGB documents; the rest is BLK-01, BLK-03 and BLK-04 | Develop and retouch elsewhere, bring in TIFF or JPEG, and use Vixl for layout, checks and export. See [Is Vixl a fit?](getting-started.md#is-vixl-a-fit). |
 | BLK-05 | Draw live with a pressure tablet | No live input; pressure is explicit or simulated | Send stroke points with pressure values. |
-| BLK-06 | Use a desktop GUI, TUI or web editor | Headless only | `vixl view` for live review. [server] |
+| BLK-06 | Use a desktop GUI, TUI or web editor | Headless only | `vixl view` for live review [server]; `vixl start` is a launcher for a workspace (AGT-50), not an editor. |
 | BLK-13 | Motion-path editor, nested compositions with their own timelines | Not implemented (group and child tracks compose; `attach` follows a moving layer since 0.22) | Keyframes per property; markers. |
 | BLK-14 | Automatic discovery of fallback fonts for mixed scripts | Not implemented (fallbacks are listed by hand; weight- and slope-matched since 0.22) | Document-wide `font-fallbacks`. |
 | BLK-17 | Video generation | Needs an explicitly configured gateway; no bundled model | [AI] |
