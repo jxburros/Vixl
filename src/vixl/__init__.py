@@ -1,6 +1,6 @@
 """Public Python API. All interfaces share Project.apply and Project.render."""
 
-__version__ = "0.37.0"
+__version__ = "0.38.0"
 
 from .errors import VixlError  # noqa: E402
 
