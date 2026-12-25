@@ -73,7 +73,7 @@ then fetches it once and the render path finds it in the pack directory.
        "name": "comics",                 # the package name
        "title": "Comics",
        "summary": "Comic pages: ordered panels, gutters, artwork slots, captions and dialogue.",
-       "kind": "operations",             # operations | workflows | importer | provider | checks
+       "kind": "operations",             # operations | workflows | importer | provider | checks | interface
        "modules": ["comics"],            # every module in the package
        "operations": ["comics"],         # modules with TYPES, schemas(add) and execute(project, op)
        "commands": [],                   # modules with compile_command(cmd, args)
@@ -174,6 +174,7 @@ A plugin that declares `requires: ["workspace_qa"]` can call these (see their mo
 | `spelling` (Spelling) | checks | An optional spelling check of drawn text with suggestions; English is bundled, other languages are content packs. | hooks: check, spell |
 | `lottie` (Lottie animation) | workflows | Export vector animations with native easing and time-remapped linked instances as Lottie JSON, dotLottie and strict Telegram TGS. | hooks: timeline-export-format |
 | `object_detect` (Object detection) | workflows | object-detect: propose groupings and kinds for undeclared objects from recipes, names and touching ink; a dry run unless apply is set, and offline unless a provider is named. | `object-detect` |
+| `launcher` (Workspace launcher) | interface | vixl start: a local page that picks the workspace folder with the system folder dialog, starts and stops its MCP server and shows the address to give an agent; --shortcut adds a clickable launcher. | hooks: cli-command |
 
 ## Not separable yet
 

@@ -91,7 +91,7 @@ document as editable groups (or a raster snapshot with `as: "image"`). Film proj
 - **Scripts are a command language.** No alternate English-like parser, control-flow language, shell execution, AI steps, or file lifecycle/export commands inside a `.vixlscript`. Use the Python API or shell orchestration around scripts.
 - **Captured-state history.** Structural deltas, periodic snapshots, automatic pruning and unreferenced-asset removal keep long sessions bounded. No branch merging or replay-based collaboration. Comparison renders captured revisions; open transactions are not isolated from other clients.
 - **Bounded inputs, not a process sandbox.** There is no `--max-memory` hard cap or universal execution timeout. Use OS/container resource limits. Installed plugins are trusted code. Filter/provider plugins, trusted operation producers and declarative resource packs exist; executable codec/layout/validator categories are deferred.
-- **Headless interfaces only.** Desktop GUI, TUI, web editor, template marketplace, and dedicated AI Server Studio product integration remain future front ends. Any MCP client can use the implemented server.
+- **Headless interfaces only.** Desktop GUI, TUI, web editor, template marketplace, and dedicated AI Server Studio product integration remain future front ends. Any MCP client can use the implemented server. `vixl start` is a launcher page that chooses a workspace folder and starts its server; it does not show or edit documents.
 
 The exact supported operation syntax is discoverable through `vixl schema` and documented in [commands](commands.md) and [operations](operations.md). Unsupported features fail explicitly or are absent from those interfaces.
 

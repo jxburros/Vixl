@@ -54,6 +54,11 @@ vixl mcp --workspace .
 [Install for your agent](#install-for-your-agent) has the setup for each client; [Install](#install) covers the
 Windows installer, macOS and Linux, and a source checkout.
 
+No terminal: open **Vixl** from the Start menu (Windows installer; `vixl start --shortcut` adds it to your
+applications after a pip install), choose the workspace folder in your system's folder dialog, press **Start
+workspace** and give your agent app the address shown. See
+[start a workspace without a terminal](docs/reference/interfaces.md#start-a-workspace-without-a-terminal).
+
 Then ask for something with a deadline in it: "A 1080x1350 launch poster for the Saturday market, our brand
 colours, headline *Fresh Saturday*, and a version for stories." The agent creates the document, applies
 operations, checks contrast and spacing, looks at the render, and hands you the `.vixl` master plus exports.

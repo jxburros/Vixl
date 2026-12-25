@@ -179,6 +179,8 @@ Updates:   update [--check | --rollback], updates [on | off | status]
 Cache:     cache info | cache clear (the disk render cache; VIXL_RENDER_CACHE=off, VIXL_CACHE_MAX_MB=256)
 Services:  serve | view [--host 127.0.0.1] [--port 8765], notes list|add|resolve
            mcp [--workspace DIR] [--http] [--tools default|ai] [--planner] [--require-document]
+           start [--workspace DIR] [--port 8766] [--no-browser] (launcher page: choose the workspace folder in a
+           folder dialog, start its MCP server), start --shortcut (add Vixl to the applications or Start menu)
            host --root DIR [--port 8767] [--token-env VIXL_HOST_TOKEN | --token-file FILE] [--offline] [--bind ADDR]
            per-call limits (serve, view, mcp, host): [--call-timeout S] [--max-megapixels N] [--max-pages N] [--max-concurrent N]
 Import:    import FILE.svg [--svg-mode editable|appearance|auto] | FILE.pdf [--page 1] [--dpi 144] [--font-map SRC=NAME]
@@ -209,7 +211,7 @@ Automate:  apply, run, batch, workflow, each, transaction
 Output:    render, export, export-icons, export-screens, catalog export, package
 Resources: guide, capabilities, commands, shapes, sizes, styles, emoji
 AI:        ask, generate, detect, ocr, ai, providers, models
-Services:  serve, view, mcp, host
+Services:  serve, view, mcp, host, start (launcher page; no terminal needed after start --shortcut)
 Manage:    update, updates, cache
 
 Use --out FILE (or -o FILE) for output destinations.

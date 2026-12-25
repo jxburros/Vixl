@@ -57,6 +57,7 @@ BUILTIN = (
     "spelling",
     "lottie",
     "object_detect",
+    "launcher",
 )
 
 ROLES = ("operations", "commands", "workflows")
@@ -95,7 +96,7 @@ HOOKS = {
                   "from host.options",
 }
 MANIFEST_KEYS = {"name", "title", "summary", "kind", "modules", "requires", *ROLES, "hooks", "capabilities", "checks"}
-KINDS = ("operations", "workflows", "importer", "provider", "checks")
+KINDS = ("operations", "workflows", "importer", "provider", "checks", "interface")
 
 
 @lru_cache(maxsize=None)

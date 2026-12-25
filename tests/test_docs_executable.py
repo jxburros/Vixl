@@ -77,6 +77,7 @@ SKIP_COMMANDS = {
     "serve": "starts the REST server",
     "host": "starts the multi-workspace host server",
     "view": "starts the local viewer server",
+    "start": "starts the launcher page and waits for Quit",
     "session": "reads requests from stdin until it closes",
     "update": "contacts the release server",
     "updates": "contacts the release server",

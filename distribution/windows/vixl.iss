@@ -46,7 +46,9 @@ Source: "{#SourceRoot}\distribution\windows\host-task.ps1"; DestDir: "{app}"; Fl
 Source: "{#SourceRoot}\dist\runtime\vixl-engine\*"; DestDir: "{app}\versions\{#VixlVersion}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\Vixl"; Filename: "{app}\bin\vixl.exe"; WorkingDir: "{userdocs}"
+; Opens the launcher page (vixl start): choose a workspace folder and start it, no terminal needed. The console
+; window it runs in starts minimized; closing that window stops the workspace.
+Name: "{userprograms}\Vixl"; Filename: "{app}\bin\vixl.exe"; Parameters: "start"; WorkingDir: "{userdocs}"; Comment: "Start a Vixl workspace"; Flags: runminimized
 Name: "{userprograms}\Uninstall Vixl"; Filename: "{uninstallexe}"
 
 [Registry]

@@ -121,6 +121,35 @@ Several agents sharing one server (common with subagents of one session) are the
 
 If the client cannot find `vixl` on PATH, use the absolute executable path, normally `%LOCALAPPDATA%\Programs\Vixl\bin\vixl.exe` (`C:\Users\you\AppData\Local\Programs\Vixl\bin\vixl.exe`) for the Windows installer. Restart the client after installing/updating or changing its configuration. On macOS/Linux, use your installed `vixl` executable and a workspace such as `/home/you/Pictures/Vixl`.
 
+### Start a workspace without a terminal
+
+`vixl start` opens the launcher, a page in your browser that is served from your own machine:
+
+1. **Choose folder…** opens your system's folder dialog (Finder, Explorer, or the GNOME or KDE dialog). Where there
+   is none, the page shows its own folder browser, which can also create a folder. Folders you used before are
+   listed under the button.
+2. **Start workspace** starts the server `vixl mcp --workspace FOLDER --http` starts, on `127.0.0.1` port 8766 (the
+   next free port up to 8775 when that one is taken).
+3. The page then shows the address to give your agent app (`http://127.0.0.1:8766/mcp`), the same address as a
+   settings entry, and under "My app starts Vixl itself" a stdio entry for the chosen folder with the full path of
+   the `vixl` command. **Stop** closes the workspace, **Open folder** shows it in the file manager and **Quit Vixl**
+   ends the launcher.
+
+No terminal is needed once there is something to click:
+
+| Install | How to open the launcher |
+| --- | --- |
+| Windows installer | **Vixl** in the Start menu. It runs in a minimized console window; closing that window stops the workspace. |
+| pip, pipx or uv, on any system | Run `vixl start --shortcut` once. It adds Vixl to the applications menu (Linux, `~/.local/share/applications/vixl.desktop`), to `~/Applications/Vixl.app` (macOS) or to the Start menu (Windows). |
+
+The launcher refuses the home folder and a whole drive as a workspace: choose or create a folder inside. It keeps
+running after you close the tab, so the agent stays connected, and opening Vixl again returns to the same page.
+With no workspace running and no page open it stops by itself after 30 minutes. The page and the server listen on
+loopback only, the page's calls carry a key that is new on every run, and the page loads nothing from the network.
+`vixl start --workspace DIR` starts a folder at once, `--port N` changes the first port tried and `--no-browser`
+prints the page address instead of opening it. The folder dialog is `osascript` on macOS, tkinter or else
+PowerShell on Windows, and `zenity`, `kdialog` or tkinter on Linux.
+
 ### The tool surface
 
 `vixl mcp` serves seven tools in about 7,700 characters of tool list (51 tools and 67k characters before 0.27):
@@ -720,7 +749,7 @@ of a guide: what the piece is, the first step, the operations to reach for and h
 ### Where files go
 
 Every path a tool takes is relative to the workspace folder the server was started with (`--workspace`; the server
-prints it on stderr at start-up). A local server (`vixl mcp` over stdio) also names it in its results:
+prints it on stderr at start-up). A local server (`vixl mcp` over stdio, or the workspace `vixl start` serves on loopback) also names it in its results:
 `vixl_document` `create`, `open` and `list` return `workspace` with the absolute folder. A server reached over the
 network (`--http`, `vixl serve`, `vixl host`) or built in Python keeps that location private and reports `"."`.
 
