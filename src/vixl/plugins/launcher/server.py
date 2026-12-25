@@ -385,16 +385,30 @@ def handler(launcher, shutdown):
     return Handler
 
 
+class ControlServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def server_bind(self):
+        # HTTPServer.server_bind also asks the resolver for the machine's full name (socket.getfqdn), which can
+        # take many seconds on macOS and which nothing here reads.
+        import socketserver
+
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def running_instance(directory):
     """The page URL of a launcher that is already running for this user, or None."""
-    from urllib.request import Request, urlopen
+    from urllib.request import ProxyHandler, Request, build_opener
 
     record = read_json(Path(directory) / "launcher.json")
     port, key = record.get("port"), record.get("key")
     if not isinstance(port, int) or not isinstance(key, str):
         return None
     try:
-        with urlopen(Request(f"http://{HOST}:{port}/api/state", headers={"X-Vixl-Key": key}), timeout=2) as reply:
+        # No proxies: a system proxy must not be asked for an address on this machine.
+        request = Request(f"http://{HOST}:{port}/api/state", headers={"X-Vixl-Key": key})
+        with build_opener(ProxyHandler({})).open(request, timeout=2) as reply:
             return f"http://{HOST}:{port}/#{key}" if reply.status == 200 else None
     except (OSError, ValueError):
         return None
@@ -416,8 +430,7 @@ def serve(launcher, *, port=0, workspace=None, browser=True, ready=None):
                 print("vixl start: nothing running and no page open; stopping", file=sys.stderr)
                 shutdown()
 
-    httpd = ThreadingHTTPServer((HOST, port), handler(launcher, shutdown))
-    httpd.daemon_threads = True
+    httpd = ControlServer((HOST, port), handler(launcher, shutdown))
     url = f"http://{HOST}:{httpd.server_address[1]}/#{launcher.key}"
     record = launcher.directory / "launcher.json"
     try:

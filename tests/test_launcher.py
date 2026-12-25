@@ -1,12 +1,14 @@
 """The workspace launcher (``vixl start``): folder dialog, control page, the workspace server and the shortcut."""
 
 import json
+import os
 from pathlib import Path
 import plistlib
 import socket
 import threading
 from types import SimpleNamespace
 from urllib.error import HTTPError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 import pytest
@@ -259,6 +261,28 @@ def test_page_is_self_contained(served):
     assert served.url.endswith("/#" + served.url.split("#")[1]) and served.url.split("#")[1] not in html
 
 
+def test_control_server_starts_without_looking_up_the_host_name(launcher, monkeypatch):
+    """http.server asks the resolver for the machine's full name when it binds, which takes many seconds on a
+    macOS machine that has not cached it; the launcher would open that much later."""
+    import socket as sockets
+
+    def lookup(*args):
+        raise AssertionError("the control server resolved its host name")
+
+    monkeypatch.setattr(sockets, "getfqdn", lookup)
+    ready = threading.Event()
+    found = {}
+    thread = threading.Thread(daemon=True, target=lambda: server.serve(
+        launcher, browser=False, ready=lambda url: (found.update(url=url), ready.set())))
+    thread.start()
+    assert ready.wait(10)
+    with urlopen(Request(found["url"].split("/#")[0] + "/api/quit", data=b"{}", headers={
+            "X-Vixl-Key": launcher.key, "Content-Type": "application/json"}), timeout=10):
+        pass
+    thread.join(10)
+    assert not thread.is_alive()
+
+
 def test_api_needs_the_key_and_this_host(served):
     assert served.call("/api/state")[0] == 200
     assert served.call("/api/state", **{"X-Vixl-Key": "wrong"})[0] == 401
@@ -274,7 +298,7 @@ def test_page_flow_choose_start_stop(served, launcher, tmp_path):
     folder = tmp_path / "designs"
     status, picked = served.call("/api/pick", {})
     assert (status, picked["result"]) == (200, "unavailable") and picked["state"]["native_picker"] is False
-    status, listing = served.call("/api/folders?path=" + str(tmp_path))
+    status, listing = served.call("/api/folders?path=" + quote(str(tmp_path), safe=""))
     assert status == 200 and listing["folders"] == [{"name": "state", "path": str(tmp_path.resolve() / "state")}]
     assert served.call("/api/folder", {"parent": str(tmp_path), "name": "designs"}) == (
         200, {"path": str(folder.resolve())})
@@ -366,8 +390,9 @@ def test_macos_shortcut_is_an_app_without_a_dock_icon(tmp_path):
     info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
     assert info["CFBundleExecutable"] == "Vixl" and info["LSUIElement"] is True
     script = app / "Contents" / "MacOS" / "Vixl"
-    assert script.read_text() == "#!/bin/sh\nexec '/opt/my tools/vixl' start\n"
-    assert script.stat().st_mode & 0o111
+    assert script.read_bytes() == b"#!/bin/sh\nexec '/opt/my tools/vixl' start\n"
+    if os.name != "nt":  # Windows keeps no executable bit
+        assert script.stat().st_mode & 0o111
 
 
 def test_windows_shortcut_passes_paths_outside_the_script(tmp_path):
@@ -406,7 +431,7 @@ def test_cli_start_is_reached_through_the_plugin_hook(tmp_path, monkeypatch, cap
     monkeypatch.setenv("VIXL_LAUNCHER_DIR", str(tmp_path / "state"))
     with pytest.raises(SystemExit) as stop:
         dispatch(["start", "--help"])
-    assert stop.value.code == 0 and "folder dialog" in capsys.readouterr().out
+    assert stop.value.code == 0 and "folder dialog" in " ".join(capsys.readouterr().out.split())
     with pytest.raises(VixlError) as error:
         dispatch(["start", "--no-browser", "--workspace", str(tmp_path / "gone")])
     assert error.value.code == "not_found"
@@ -445,8 +470,6 @@ def test_windows_start_menu_shortcut_opens_the_launcher():
 
 
 def test_instance_record_is_private(tmp_path):
-    import os
-
     server.write_private(tmp_path / "state" / "launcher.json", {"key": "secret"})
     if os.name != "nt":
         assert (tmp_path / "state" / "launcher.json").stat().st_mode & 0o077 == 0

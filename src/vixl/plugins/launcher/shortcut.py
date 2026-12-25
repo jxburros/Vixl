@@ -85,9 +85,9 @@ def install(*, platform=None, home=None, environ=None, command=None, run=None):
         app = home / "Applications" / f"{NAME}.app"
         plist, script = app_bundle(command)
         (app / "Contents" / "MacOS").mkdir(parents=True, exist_ok=True)
-        (app / "Contents" / "Info.plist").write_text(plist, encoding="utf-8")
+        (app / "Contents" / "Info.plist").write_text(plist, encoding="utf-8", newline="\n")
         binary = app / "Contents" / "MacOS" / NAME
-        binary.write_text(script, encoding="utf-8")
+        binary.write_text(script, encoding="utf-8", newline="\n")
         binary.chmod(0o755)
         return {"shortcut": str(app), "open": f"Open {NAME} from the Applications folder in your home folder, or "
                                               "with Spotlight"}
@@ -108,6 +108,6 @@ def install(*, platform=None, home=None, environ=None, command=None, run=None):
     entry = data / "applications" / "vixl.desktop"
     entry.parent.mkdir(parents=True, exist_ok=True)
     icon = Path(__file__).resolve().parents[2] / "data" / "brand" / "favicon-dark.svg"
-    entry.write_text(desktop_entry(command, icon if icon.is_file() else None), encoding="utf-8")
+    entry.write_text(desktop_entry(command, icon if icon.is_file() else None), encoding="utf-8", newline="\n")
     entry.chmod(0o755)
     return {"shortcut": str(entry), "open": f"Open {NAME} from your applications menu"}
