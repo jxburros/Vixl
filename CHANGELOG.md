@@ -1,21 +1,11 @@
 # Changelog
 
-## 0.38.0
+## 0.39.0
 
-A launcher for people who would rather not open a terminal: open a workspace in a folder dialog, look at its designs,
-connect an agent app and keep Vixl up to date.
+The launcher covers the upkeep that needed a terminal: it opens another workspace while one runs, shows the designs in
+it, connects agent apps and updates Vixl.
 
 ### Added
-
-- **Start a workspace without a terminal.** `vixl start` opens a launcher page served from your own machine: **Open a
-  workspace…** opens the system folder dialog (Finder, Explorer, GNOME or KDE; the page's own folder browser where
-  there is none, or when the dialog fails or stays hidden) and starts the MCP server for that folder over HTTP on
-  `127.0.0.1:8766`. **Open another…** and the recent folders switch workspaces, also while one is running. The home
-  folder and whole drives are refused; **Stop**, **Show in files** and **Quit Vixl** do what they say. The Windows installer's Start menu shortcut now opens it (it used to run a bare
-  `vixl`), and `vixl start --shortcut` adds Vixl to the applications menu on Linux, `~/Applications` on macOS or the
-  Start menu on Windows after a pip, pipx or uv install. A plugin (`launcher`, a new plugin kind `interface`): it is
-  self-contained, reaches the CLI through the `cli-command` hook and needs no optional package. The macOS and Windows
-  dialogs and shortcuts are covered by unit tests only; they have not been run on those systems yet.
 
 - **Browse and preview designs in the launcher.** The **Designs** tab lists the workspace's `.vixl` files with
   thumbnails, shows one larger with its pages, follows an agent's edits as they are saved, and saves a PNG, SVG, PDF or
@@ -26,6 +16,39 @@ connect an agent app and keep Vixl up to date.
   is left alone. The macOS and Windows settings locations are covered by unit tests only.
 - **Maintenance in the launcher.** Updates (check, install, automatic on or off, go back; Windows installer), the
   applications-menu entry, the content packs and the preview cache.
+
+### Changed
+
+- **Opening a workspace is one step.** Choosing a folder in the launcher starts it; there is no separate **Start
+  workspace** press.
+
+### Fixed
+
+- **Another workspace can be opened while one is running.** The launcher hid the folder button and the recent folders
+  until the workspace was stopped. **Open another…** and the recent folders now switch to it, at the same address.
+- **A folder dialog that fails no longer looks like a cancel.** PowerShell, tkinter, zenity and kdialog exit with the
+  same code for both, so the button did nothing. The page now opens its own folder browser, and **Choose on this page
+  instead** closes a dialog that is hidden behind other windows.
+- A folder stays open in the launcher when its server cannot start, and an error in one request no longer looks like a
+  stopped launcher.
+
+## 0.38.0
+
+A launcher for people who would rather not open a terminal: choose the workspace folder in a folder dialog, start it and
+give the address to an agent app.
+
+### Added
+
+- **Start a workspace without a terminal.** `vixl start` opens a launcher page served from your own machine: **Choose
+  folder…** opens the system folder dialog (Finder, Explorer, GNOME or KDE; the page's own folder browser where there
+  is none), **Start workspace** starts the MCP server for that folder over HTTP on `127.0.0.1:8766`, and the page
+  shows the address and a settings entry to give an agent app, plus a stdio entry for apps that start Vixl
+  themselves. Recent folders are remembered; the home folder and whole drives are refused; **Stop**, **Open folder**
+  and **Quit Vixl** do what they say. The Windows installer's Start menu shortcut now opens it (it used to run a bare
+  `vixl`), and `vixl start --shortcut` adds Vixl to the applications menu on Linux, `~/Applications` on macOS or the
+  Start menu on Windows after a pip, pipx or uv install. A plugin (`launcher`, a new plugin kind `interface`): it is
+  self-contained, reaches the CLI through the `cli-command` hook and needs no optional package. The macOS and Windows
+  dialogs and shortcuts are covered by unit tests only; they have not been run on those systems yet.
 
 ### Security
 
