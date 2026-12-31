@@ -32,7 +32,8 @@ updates. `vixl update --check` checks availability; `vixl update` installs it. S
 
 To start a workspace for an agent without a terminal, open **Vixl** from the Start menu (Windows installer), or
 run `vixl start --shortcut` once after a pip, pipx or uv install and open Vixl from your applications. The page
-that opens lets you choose the folder with your system's folder dialog and start it; see
+that opens lets you choose the folder with your system's folder dialog, connect your agent app, preview the designs in
+the workspace and update Vixl; see
 [start a workspace without a terminal](reference/interfaces.md#start-a-workspace-without-a-terminal).
 
 For a source install on macOS, Linux or Windows:

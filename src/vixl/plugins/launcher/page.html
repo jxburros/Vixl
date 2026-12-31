@@ -27,7 +27,7 @@
       font-size: 14px;
     }
     main {
-      max-width: 680px;
+      max-width: 960px;
       margin: 0 auto;
       padding: 32px 24px 48px;
     }
@@ -83,6 +83,7 @@
     }
     .folder {
       display: flex;
+      flex-wrap: wrap;
       gap: 12px;
       align-items: center;
       background: #14161b;
@@ -91,7 +92,7 @@
       padding: 12px 14px;
     }
     .folder div {
-      flex: 1;
+      flex: 1 1 240px;
       min-width: 0;
     }
     .folder strong,
@@ -141,14 +142,128 @@
     #status.running::before {
       background: #3ecf7a;
     }
-    #message,
-    #browser-message {
+    .problem {
       margin: 12px 0 0;
       color: #ffb4a8;
     }
-    #message:empty,
-    #browser-message:empty {
+    .done {
+      margin: 12px 0 0;
+      color: #8fe3b0;
+    }
+    .problem:empty,
+    .done:empty {
       display: none;
+    }
+    [role="tablist"] {
+      display: flex;
+      gap: 4px;
+      margin-top: 28px;
+      border-bottom: 1px solid #40434b;
+    }
+    [role="tab"] {
+      background: none;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      border-radius: 6px 6px 0 0;
+      color: #c6c9d2;
+      padding: 10px 16px;
+    }
+    [role="tab"][aria-selected="true"] {
+      color: white;
+      border-bottom-color: #6d9bff;
+      font-weight: 600;
+    }
+    .toolbar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 20px;
+    }
+    #filter {
+      flex: 1;
+      min-width: 0;
+    }
+    #documents {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    #documents li button {
+      height: 100%;
+      background: #1c1f26;
+      border-color: #40434b;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+    }
+    #documents li button:hover {
+      border-color: #6d9bff;
+    }
+    /* A checkerboard shows which parts of a design are transparent. */
+    .canvas {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      border-radius: 6px;
+      background: repeating-conic-gradient(#2b2f38 0 25%, #22252d 0 50%) 0 0 / 20px 20px;
+      color: #a9adb8;
+      font-size: 14px;
+      text-align: center;
+      overflow: hidden;
+    }
+    #documents .canvas {
+      height: 150px;
+      margin-bottom: 8px;
+      flex: none;
+    }
+    .canvas img {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+    }
+    #documents strong {
+      overflow-wrap: anywhere;
+    }
+    #preview {
+      width: min(1040px, calc(100vw - 32px));
+    }
+    #preview .canvas {
+      height: min(60vh, 640px);
+      margin-top: 12px;
+    }
+    .item {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 14px 0;
+      border-top: 1px solid #40434b;
+    }
+    .item:first-child {
+      border-top: 0;
+    }
+    .item > div {
+      flex: 1 1 320px;
+      min-width: 0;
+    }
+    .item strong {
+      margin-right: 8px;
+    }
+    .tag {
+      font-size: 13px;
+      border: 1px solid currentColor;
+      border-radius: 99px;
+      padding: 1px 8px;
+      color: #a9adb8;
+      white-space: nowrap;
+    }
+    .tag.on {
+      color: #8fe3b0;
+    }
+    .tag.warn {
+      color: #ffd08a;
     }
     .copy {
       display: flex;
@@ -204,6 +319,16 @@
       border-radius: 8px;
       padding: 4px;
     }
+    #recent {
+      margin-top: 12px;
+    }
+    #waiting {
+      margin-top: 12px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
     #folders button:hover {
       background: #272b34;
     }
@@ -216,7 +341,7 @@
     <span>Version __VIXL_VERSION__</span>
   </header>
   <main>
-    <h1>Start a workspace</h1>
+    <h1>Your workspace</h1>
     <p class="muted">
       A workspace is the folder your agent may read and write: your designs, images and exports live in it.
     </p>
@@ -231,52 +356,116 @@
         <h2 id="folder-title">Workspace folder</h2>
         <div class="folder">
           <div>
-            <strong id="folder-name">No folder chosen yet</strong>
+            <strong id="folder-name">No workspace open yet</strong>
             <span id="folder-path" class="path"></span>
           </div>
-          <button id="choose">Choose folder…</button>
+          <button id="open" hidden>Show in files</button>
+          <button id="choose" class="primary">Open a workspace…</button>
         </div>
-        <div id="recent" hidden>
-          <p class="muted" style="margin: 16px 0 0">Recent folders</p>
+        <div id="waiting" class="muted" hidden>
+          <span>Choose a folder in the window that just opened. It may be behind this one.</span>
+          <button id="browse-here">Choose on this page instead</button>
+        </div>
+        <details id="recent" hidden>
+          <summary>Recent workspaces</summary>
           <ul id="recent-list"></ul>
-        </div>
-        <div class="row">
-          <span id="status" role="status">Not started</span>
-          <span class="grow"></span>
-          <button id="open" hidden>Open folder</button>
-          <button id="stop" hidden>Stop</button>
-          <button id="start" class="primary" disabled>Start workspace</button>
-        </div>
-        <p id="message" role="alert"></p>
-      </section>
-      <section id="connect" aria-labelledby="connect-title" hidden>
-        <h2 id="connect-title">Connect your agent</h2>
-        <p class="muted">Give your agent app this address as an MCP server (HTTP).</p>
-        <div class="copy">
-          <input id="url" readonly aria-label="Workspace address" /><button data-copy="url">Copy</button>
-        </div>
-        <p class="muted" style="margin: 0">As a settings entry, for apps that keep MCP servers in a JSON file:</p>
-        <div class="copy">
-          <pre id="http-config" tabindex="0"></pre>
-          <button data-copy="http-config">Copy</button>
-        </div>
-        <details>
-          <summary>My app starts Vixl itself (Claude Desktop and others)</summary>
-          <p class="muted" style="margin: 12px 0 0">
-            Use this entry instead. It opens the same folder without this page, so you can stop the workspace here.
-          </p>
-          <div class="copy">
-            <pre id="stdio-config" tabindex="0"></pre>
-            <button data-copy="stdio-config">Copy</button>
-          </div>
         </details>
+        <div class="row" id="server" hidden>
+          <span id="status" role="status">Not started</span>
+          <span id="status-note" class="muted grow"></span>
+          <button id="stop" hidden>Stop</button>
+          <button id="start" class="primary">Start workspace</button>
+        </div>
+        <p id="message" class="problem" role="alert"></p>
       </section>
+      <div role="tablist" aria-label="Vixl">
+        <button role="tab" id="tab-designs" aria-controls="designs">Designs</button>
+        <button role="tab" id="tab-connect" aria-controls="connect">Connect an agent</button>
+        <button role="tab" id="tab-upkeep" aria-controls="upkeep">Maintenance</button>
+      </div>
+
+      <div role="tabpanel" id="designs" aria-labelledby="tab-designs">
+        <div class="toolbar" id="designs-toolbar" hidden>
+          <input id="filter" type="search" placeholder="Find a design" aria-label="Find a design" />
+          <span id="designs-count" class="muted" role="status"></span>
+        </div>
+        <ul id="documents" aria-label="Designs"></ul>
+        <p id="designs-note" class="muted" style="margin-top: 20px"></p>
+      </div>
+
+      <div role="tabpanel" id="connect" aria-labelledby="tab-connect" hidden>
+        <p id="connect-first" class="muted" style="margin-top: 20px">Open a workspace first, then connect an agent to it.</p>
+        <div id="connect-body">
+          <section aria-labelledby="agents-title">
+            <h2 id="agents-title">Agent apps on this computer</h2>
+            <p class="muted">
+              Vixl adds itself to the app's settings for this workspace, and keeps a copy of the settings file as it was.
+              The app then starts Vixl by itself: this page does not have to stay open.
+            </p>
+            <p id="agents-done" class="done" role="status"></p>
+            <p id="agents-problem" class="problem" role="alert"></p>
+            <div id="agents"></div>
+            <p id="agents-missing" class="muted" style="margin: 12px 0 0"></p>
+          </section>
+          <section aria-labelledby="other-title">
+            <h2 id="other-title">Set up another app</h2>
+            <p class="muted" style="margin: 0">For an app that keeps its MCP servers in a JSON file, add this entry:</p>
+            <div class="copy">
+              <pre id="stdio-config" tabindex="0"></pre>
+              <button data-copy="stdio-config">Copy</button>
+            </div>
+            <div id="by-address">
+              <p class="muted" style="margin: 0">
+                For an app that asks for the address of an MCP server (HTTP). It works while the workspace is running here:
+              </p>
+              <div class="copy">
+                <input id="url" readonly aria-label="Workspace address" /><button data-copy="url">Copy</button>
+              </div>
+              <details>
+                <summary>The address as a settings entry</summary>
+                <div class="copy">
+                  <pre id="http-config" tabindex="0"></pre>
+                  <button data-copy="http-config">Copy</button>
+                </div>
+              </details>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="upkeep" aria-labelledby="tab-upkeep" hidden>
+        <p id="upkeep-done" class="done" role="status"></p>
+        <p id="upkeep-problem" class="problem" role="alert"></p>
+        <section aria-label="Maintenance"><div id="upkeep-items"></div></section>
+      </div>
+
       <footer>
         <span class="muted">Vixl keeps running after you close this tab. Quit stops the workspace too.</span>
         <button id="quit">Quit Vixl</button>
       </footer>
     </div>
   </main>
+  <dialog id="preview" aria-labelledby="preview-title">
+    <div class="row" style="margin: 0">
+      <h2 id="preview-title" class="grow"></h2>
+      <button id="preview-close">Close</button>
+    </div>
+    <span id="preview-info" class="muted"></span>
+    <div class="canvas" id="preview-canvas"></div>
+    <div class="row" id="preview-pages" style="justify-content: center" hidden>
+      <button id="previous">Previous page</button>
+      <span id="preview-page" role="status"></span>
+      <button id="next">Next page</button>
+    </div>
+    <div class="row">
+      <span>Save a copy as</span>
+      <span id="preview-formats" class="row" style="margin: 0"></span>
+      <span class="grow"></span>
+      <button id="preview-reveal">Show in files</button>
+    </div>
+    <p id="preview-done" class="done" role="status"></p>
+    <p id="preview-problem" class="problem" role="alert"></p>
+  </dialog>
   <dialog id="browser" aria-labelledby="browser-title">
     <h2 id="browser-title">Choose a folder</h2>
     <p class="muted" style="margin: 0">You are in</p>
@@ -287,13 +476,13 @@
       <input id="new-name" class="grow" aria-label="New folder name" maxlength="120" required />
       <button>Create</button>
     </form>
-    <p id="browser-message" role="alert"></p>
+    <p id="browser-message" class="problem" role="alert"></p>
     <div class="row">
       <button id="up">Up one level</button>
       <button id="new">New folder…</button>
       <span class="grow"></span>
       <button id="cancel">Cancel</button>
-      <button id="use" class="primary">Use this folder</button>
+      <button id="use" class="primary">Open this folder</button>
     </div>
   </dialog>
   <script>
@@ -301,7 +490,9 @@
     const $ = (id) => document.getElementById(id);
     let state = null,
       here = null,
-      waiting = null;
+      waiting = null,
+      recentShown = "",
+      onPage = false; // The person chose this page's folder browser over the system dialog.
 
     async function api(path, body) {
       const options = { cache: "no-store", headers: { "X-Vixl-Key": key } };
@@ -317,57 +508,82 @@
     }
 
     function gone(title, text) {
+      document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
       $("app").hidden = true;
       $("gone").hidden = false;
       if (title) $("gone-title").textContent = title;
       if (text) $("gone-text").textContent = text;
     }
 
+    function make(tag, text, className) {
+      const element = document.createElement(tag);
+      if (text !== undefined) element.textContent = text;
+      if (className) element.className = className;
+      return element;
+    }
+
+    function button(text, onclick, label) {
+      const element = make("button", text);
+      element.onclick = onclick;
+      if (label) element.setAttribute("aria-label", label);
+      return element;
+    }
+
+    const megabytes = (bytes) => (bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0) + " MB";
+    const settings = (entry) => JSON.stringify({ mcpServers: { vixl: entry } }, null, 2);
+
     function render(next) {
+      const moved = !state || state.folder !== next.folder;
       state = next;
       const running = state.status === "running";
       const busy = !!waiting;
       $("gone").hidden = true;
       $("app").hidden = false;
-      $("folder-name").textContent = state.name || state.folder || "No folder chosen yet";
+      $("folder-name").textContent = state.name || state.folder || "No workspace open yet";
       $("folder-path").textContent = state.folder || "";
+      $("choose").textContent = state.folder ? "Open another…" : "Open a workspace…";
+      $("choose").className = state.folder ? "" : "primary";
+      $("choose").disabled = $("open").disabled = $("start").disabled = $("stop").disabled = busy;
+      $("open").hidden = $("server").hidden = !state.folder;
       $("status").textContent = (waiting && waiting.status) || (running ? "Running" : "Not started");
       $("status").className = running ? "running" : "";
+      $("status-note").textContent = running ? "Apps that connect by address can reach it." : "";
       $("start").hidden = running;
-      $("start").disabled = !state.folder || busy;
-      $("stop").hidden = $("open").hidden = !running;
-      $("stop").disabled = $("open").disabled = $("choose").disabled = busy;
-      // A running workspace keeps its folder: stop it to choose another.
-      $("choose").hidden = running;
-      $("choose").textContent = (waiting && waiting.choose) || "Choose folder…";
-      $("connect").hidden = !running;
+      $("stop").hidden = !running;
+      $("waiting").hidden = !(waiting && waiting.dialog);
+      const others = state.recent.filter((item) => item.path !== state.folder);
+      $("recent").hidden = !others.length;
+      if (moved) $("recent").open = !state.folder;
+      // Rebuilt only when it changed: the page polls, and replacing a button takes the keyboard focus off it.
+      const listed = JSON.stringify(others);
+      if (listed !== recentShown) {
+        recentShown = listed;
+        $("recent-list").replaceChildren(
+          ...others.map((item) => {
+            const li = make("li");
+            const entry = button("", () => openWorkspace(item.path));
+            entry.append(make("strong", item.name), make("span", item.path, "path"));
+            li.append(entry);
+            return li;
+          }),
+        );
+      }
+      $("recent-list").querySelectorAll("button").forEach((entry) => (entry.disabled = busy));
+      $("connect-first").hidden = !!state.folder;
+      $("connect-body").hidden = !state.folder;
+      $("by-address").hidden = !running;
+      if (state.stdio) $("stdio-config").textContent = settings(state.stdio);
       if (running) {
         $("url").value = state.url;
-        $("http-config").textContent = JSON.stringify(
-          { mcpServers: { vixl: { type: "http", url: state.url } } },
-          null,
-          2,
-        );
-        $("stdio-config").textContent = JSON.stringify({ mcpServers: { vixl: state.stdio } }, null, 2);
+        $("http-config").textContent = settings({ type: "http", url: state.url });
       }
-      const others = state.recent.filter((item) => item.path !== state.folder);
-      $("recent").hidden = running || !others.length;
-      $("recent-list").replaceChildren(
-        ...others.map((item) => {
-          const li = document.createElement("li");
-          const button = document.createElement("button");
-          const name = document.createElement("strong");
-          const path = document.createElement("span");
-          name.textContent = item.name;
-          path.textContent = item.path;
-          path.className = "path";
-          button.append(name, path);
-          button.disabled = busy;
-          button.onclick = () => act(() => api("/api/choose", { folder: item.path }));
-          li.append(button);
-          return li;
-        }),
-      );
+      if (moved) {
+        documents = null;
+        $("documents").replaceChildren();
+        $("filter").value = "";
+        $("agents-done").textContent = $("agents-problem").textContent = "";
+        loadTab();
+      }
     }
 
     // One action at a time. ``call`` answers the new state (or nothing); ``labels`` are shown while it runs.
@@ -383,24 +599,30 @@
       } catch (error) {
         waiting = null;
         if (!error.status) return gone();
-        render(state);
+        // The action may have got part of the way: a folder can be open although its server did not start.
+        render(await api("/api/state").catch(() => state));
         $("message").textContent = error.message;
       }
     }
 
+    // Opening a folder starts it, and replaces the workspace that was running.
+    const openWorkspace = (folder) =>
+      act(() => api("/api/start", { folder }), { status: state.status === "running" ? "Switching…" : "Starting…" });
+
     async function choose() {
       if (!state.native_picker) return browse(state.start_in);
-      let result;
+      let result, folder;
+      onPage = false;
       await act(
         async () => {
           const picked = await api("/api/pick", {});
-          result = picked.result;
+          ({ result, folder } = picked);
           return picked.state;
         },
-        { choose: "Waiting for the folder window…" },
+        { dialog: true },
       );
-      if (result === "unavailable") browse(state.start_in);
-      if (result === "busy") $("message").textContent = "The folder window is already open. Look behind this one.";
+      if (folder) return openWorkspace(folder);
+      if (onPage || result === "unavailable" || result === "busy") browse(state.start_in);
     }
 
     // The page's own folder browser, for systems without a folder dialog.
@@ -416,10 +638,7 @@
       $("up").disabled = !here.parent;
       $("new-folder").hidden = true;
       const entry = (item, label) => {
-        const button = document.createElement("button");
-        button.textContent = label || item.name;
-        button.onclick = () => browse(item.path);
-        return button;
+        return button(label || item.name, () => browse(item.path));
       };
       $("places").replaceChildren(...here.places.map((item) => entry(item)));
       $("folders").replaceChildren(
@@ -440,7 +659,11 @@
     }
 
     $("choose").onclick = choose;
-    $("start").onclick = () => act(() => api("/api/start", { folder: state.folder }), { status: "Starting…" });
+    $("browse-here").onclick = () => {
+      onPage = true;
+      api("/api/pick-dismiss", {}).catch(() => {});
+    };
+    $("start").onclick = () => openWorkspace(state.folder);
     $("stop").onclick = () => act(() => api("/api/stop", {}), { status: "Stopping…" });
     $("open").onclick = () => act(async () => void (await api("/api/open", {})));
     $("quit").onclick = async () => {
@@ -467,12 +690,14 @@
     };
     $("use").onclick = async () => {
       try {
-        render(await api("/api/choose", { folder: here.path }));
-        $("message").textContent = "";
-        $("browser").close();
+        // Checked first, so a folder Vixl refuses is explained here, beside the folders.
+        await api("/api/check", { folder: here.path });
       } catch (error) {
         $("browser-message").textContent = error.message;
+        return;
       }
+      $("browser").close();
+      openWorkspace(here.path);
     };
     document.querySelectorAll("[data-copy]").forEach((button) => {
       button.onclick = async () => {
@@ -490,15 +715,384 @@
       };
     });
 
+    // Tabs
+
+    const tabs = ["designs", "connect", "upkeep"];
+    let tab = "designs";
+
+    function showTab(name, focus) {
+      tab = name;
+      for (const item of tabs) {
+        const selected = item === name;
+        $("tab-" + item).setAttribute("aria-selected", selected);
+        $("tab-" + item).tabIndex = selected ? 0 : -1;
+        $(item).hidden = !selected;
+      }
+      if (focus) $("tab-" + name).focus();
+      loadTab();
+    }
+
+    function loadTab() {
+      if (tab === "designs") loadDocuments();
+      if (tab === "connect" && state && state.folder) loadAgents();
+      if (tab === "upkeep") loadUpkeep();
+    }
+
+    tabs.forEach((name, index) => {
+      $("tab-" + name).onclick = () => showTab(name);
+      $("tab-" + name).onkeydown = (event) => {
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+        if (step) showTab(tabs[(index + step + tabs.length) % tabs.length], true);
+      };
+    });
+
+    // Designs. Thumbnails load two at a time as they come into view: rendering is the slow part, and a browser
+    // that has spent all its connections on them could not ask for anything else.
+
+    let documents = null;
+    const queue = [];
+    let drawing = 0;
+
+    async function image(path, options) {
+      const query = new URLSearchParams({ path, ...options });
+      const reply = await fetch("/api/preview?" + query, { cache: "no-store", headers: { "X-Vixl-Key": key } });
+      if (!reply.ok) throw Error((await reply.json()).message || "This design cannot be shown");
+      const picture = make("img");
+      const url = URL.createObjectURL(await reply.blob());
+      picture.onload = picture.onerror = () => URL.revokeObjectURL(url);
+      picture.alt = "";
+      picture.src = url;
+      return picture;
+    }
+
+    function draw() {
+      while (drawing < 2 && queue.length) {
+        const [canvas, item] = queue.shift();
+        if (!canvas.isConnected) continue;
+        drawing++;
+        image(item.path, { width: 480 })
+          .then(
+            (picture) => canvas.replaceChildren(picture),
+            () => (canvas.textContent = "No preview"),
+          )
+          .finally(() => {
+            drawing--;
+            draw();
+          });
+      }
+    }
+
+    const watcher = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          watcher.unobserve(entry.target);
+          queue.push([entry.target, entry.target.item]);
+        }
+        draw();
+      },
+      { rootMargin: "200px" },
+    );
+
+    function when(seconds) {
+      const minutes = Math.round((Date.now() / 1000 - seconds) / 60);
+      if (minutes < 1) return "Just now";
+      if (minutes < 60) return minutes + " min ago";
+      if (minutes < 60 * 24) return Math.round(minutes / 60) + " h ago";
+      return new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
+    }
+
+    function showDocuments() {
+      const wanted = $("filter").value.trim().toLowerCase();
+      const shown = documents.documents.filter((item) => item.path.toLowerCase().includes(wanted));
+      const before = [...$("documents").children];
+      const cards = new Map(before.map((li) => [li.dataset.key, li]));
+      const after = shown.map((item) => {
+        const id = item.path + "|" + item.modified;
+        let li = cards.get(id);
+        if (!li) {
+          li = make("li");
+          li.dataset.key = id;
+          const canvas = make("span", "", "canvas");
+          canvas.item = item;
+          const card = button("", () => openPreview(item.path));
+          card.append(canvas, make("strong", item.name), make("span", "", "path"));
+          li.append(card);
+          watcher.observe(canvas);
+        }
+        li.querySelector(".path").textContent = (item.folder ? item.folder + " · " : "") + when(item.modified);
+        return li;
+      });
+      if (after.length !== before.length || after.some((li, index) => li !== before[index]))
+        $("documents").replaceChildren(...after);
+      const count = documents.documents.length;
+      $("designs-toolbar").hidden = !count;
+      $("designs-count").textContent = wanted ? `${shown.length} of ${count}` : count === 1 ? "1 design" : `${count} designs`;
+      $("designs-note").textContent = !count
+        ? "No designs in this workspace yet. Connect an agent and ask it to make something; it will appear here."
+        : documents.truncated
+          ? "This folder is large, so only some of its designs are listed."
+          : "";
+    }
+
+    async function loadDocuments() {
+      if (!state || !state.folder) {
+        $("designs-toolbar").hidden = true;
+        $("designs-note").textContent = "Open a workspace to see the designs in it.";
+        return;
+      }
+      const folder = state.folder;
+      try {
+        const next = await api("/api/documents");
+        if (folder !== state.folder) return;
+        documents = next;
+        showDocuments();
+      } catch (error) {
+        if (error.status) $("designs-note").textContent = error.message;
+      }
+    }
+
+    $("filter").oninput = () => documents && showDocuments();
+
+    // Preview
+
+    let shown = null,
+      drawn = 0;
+
+    async function openPreview(path, page) {
+      shown = { path, page: page || 1, pages: [], modified: modifiedOf(path) };
+      $("preview-title").textContent = path.split("/").pop().replace(/\.vixl$/i, "");
+      $("preview-info").textContent = "";
+      $("preview-formats").replaceChildren();
+      $("preview-pages").hidden = true;
+      $("preview-done").textContent = $("preview-problem").textContent = "";
+      if (!page) $("preview-canvas").textContent = "Loading…"; // A changed design keeps its old picture until the new one is drawn.
+      if (!$("preview").open) $("preview").showModal();
+      const current = shown;
+      try {
+        const details = await api("/api/document?" + new URLSearchParams({ path }));
+        if (shown !== current) return;
+        shown.pages = details.pages;
+        shown.page = Math.min(shown.page, details.pages.length || 1);
+        $("preview-info").textContent = [
+          `${details.width} × ${details.height}`,
+          details.pages.length ? `${details.pages.length} pages` : "",
+          details.layers === 1 ? "1 layer" : `${details.layers} layers`,
+          path,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        $("preview-formats").replaceChildren(
+          ...details.formats.map((item) => button(item.title, () => saveCopy(item.format))),
+        );
+        await drawPreview();
+      } catch (error) {
+        if (shown !== current) return;
+        $("preview-canvas").textContent = "No preview";
+        $("preview-problem").textContent = error.message;
+      }
+    }
+
+    async function drawPreview() {
+      const current = shown,
+        turn = ++drawn;
+      const paged = shown.pages.length > 1;
+      $("preview-pages").hidden = !paged;
+      $("preview-page").textContent = `Page ${shown.page} of ${shown.pages.length}`;
+      $("previous").disabled = shown.page <= 1;
+      $("next").disabled = shown.page >= shown.pages.length;
+      const picture = await image(shown.path, { width: 1600, ...(shown.pages.length ? { page: shown.page } : {}) });
+      if (shown !== current || turn !== drawn) return;
+      picture.alt = `Preview of ${$("preview-title").textContent}`;
+      $("preview-canvas").replaceChildren(picture);
+    }
+
+    function turnPage(step) {
+      const page = shown.page + step;
+      if (page < 1 || page > shown.pages.length) return;
+      shown.page = page;
+      drawPreview().catch((error) => ($("preview-problem").textContent = error.message));
+    }
+
+    async function saveCopy(format) {
+      const buttons = $("preview-formats").querySelectorAll("button");
+      buttons.forEach((item) => (item.disabled = true));
+      $("preview-problem").textContent = "";
+      $("preview-done").textContent = "Saving…";
+      try {
+        const page = shown.pages.length ? shown.page : null;
+        const result = await api("/api/save-copy", { document: shown.path, format, page });
+        $("preview-done").textContent = `Saved ${result.saved} in the workspace.`;
+      } catch (error) {
+        $("preview-done").textContent = "";
+        $("preview-problem").textContent = error.message;
+      }
+      buttons.forEach((item) => (item.disabled = false));
+    }
+
+    const modifiedOf = (path) => ((documents && documents.documents.find((item) => item.path === path)) || {}).modified;
+
+    $("previous").onclick = () => turnPage(-1);
+    $("next").onclick = () => turnPage(1);
+    $("preview").onkeydown = (event) => {
+      if (event.key === "ArrowLeft") turnPage(-1);
+      if (event.key === "ArrowRight") turnPage(1);
+    };
+    $("preview-close").onclick = () => $("preview").close();
+    $("preview").onclose = () => (shown = null);
+    $("preview-reveal").onclick = () =>
+      api("/api/open", { document: shown.path }).catch((error) => ($("preview-problem").textContent = error.message));
+
+    // Agent apps
+
+    function item(title, tag, tagClass, note, ...buttons) {
+      const row = make("div", undefined, "item");
+      const text = make("div");
+      text.append(make("strong", title));
+      if (tag) text.append(make("span", tag, "tag " + tagClass));
+      if (note) text.append(make("span", note, "path"));
+      row.append(text, ...buttons);
+      return row;
+    }
+
+    function showAgents(list) {
+      const found = list.filter((app) => app.status !== "missing");
+      const missing = list.filter((app) => app.status === "missing").map((app) => app.title);
+      $("agents").replaceChildren(
+        ...found.map((app) => {
+          const connect = (text) =>
+            button(text, () => changeAgent("/api/connect", app, `${app.title} is set up. Restart it, then ask it to use Vixl.`), `${text}: ${app.title}`);
+          const remove = button(
+            "Remove",
+            () => changeAgent("/api/disconnect", app, `Vixl is removed from ${app.title}. Restart it to finish.`),
+            "Remove Vixl from " + app.title,
+          );
+          if (app.status === "ready") return item(app.title, "Connected", "on", "To this workspace", remove);
+          if (app.status === "other") {
+            const where = app.workspace ? "To another workspace or version: " + app.workspace : "Vixl is set up there in another way";
+            return item(app.title, "Connected elsewhere", "warn", where, connect("Use this workspace"), remove);
+          }
+          if (app.status === "unreadable") return item(app.title, "Needs you", "warn", app.message);
+          return item(app.title, "", "", app.file, connect("Connect"));
+        }),
+      );
+      $("agents-missing").textContent = missing.length
+        ? (found.length ? "Not found here: " : "None of the apps Vixl can set up were found here: ") + missing.join(", ") + "."
+        : "";
+    }
+
+    async function loadAgents() {
+      try {
+        showAgents((await api("/api/agents")).agents);
+      } catch (error) {
+        if (error.status) $("agents-problem").textContent = error.message;
+      }
+    }
+
+    async function changeAgent(path, app, message) {
+      $("agents-done").textContent = $("agents-problem").textContent = "";
+      $("agents").querySelectorAll("button").forEach((entry) => (entry.disabled = true));
+      try {
+        showAgents((await api(path, { app: app.id })).agents);
+        $("agents-done").textContent = message;
+      } catch (error) {
+        $("agents-problem").textContent = error.message;
+        loadAgents();
+      }
+    }
+
+    // Maintenance
+
+    let working = false;
+
+    function showUpkeep(found, available) {
+      const run = (text, action, name) => button(text, () => upkeep(action, name));
+      const rows = [];
+      const updates = found.updates;
+      if (updates.managed) {
+        const note = [
+          updates.current !== found.version ? `Vixl ${updates.current} is installed; quit and open Vixl again to use it.` : "",
+          updates.pending ? `Vixl ${updates.pending} is ready and starts the next time you open Vixl.` : "",
+          updates.automatic ? "Updates install by themselves." : "Automatic updates are off.",
+          updates.last_error ? "The last update did not work: " + updates.last_error : "",
+        ];
+        rows.push(
+          item(
+            "Vixl " + found.version, "", "", note.filter(Boolean).join(" "),
+            available ? run("Install the update", "update") : run("Check for updates", "check-updates"),
+            updates.automatic ? run("Turn automatic updates off", "updates-off") : run("Turn automatic updates on", "updates-on"),
+            ...(updates.previous ? [run(`Go back to ${updates.previous}`, "roll-back")] : []),
+          ),
+        );
+      } else rows.push(item("Vixl " + found.version, "", "", updates.message));
+      if (found.shortcut)
+        rows.push(
+          item(
+            "Vixl in your applications", found.shortcut.installed ? "Added" : "", "on",
+            "Opens this page without a terminal.", run(found.shortcut.installed ? "Add again" : "Add", "shortcut"),
+          ),
+        );
+      for (const pack of found.packs)
+        rows.push(
+          item(
+            pack.title, pack.installed ? "Downloaded" : "", "on",
+            pack.description + (pack.installed || pack.downloads ? "" : " Downloads are turned off on this computer."),
+            ...(pack.installed || !pack.downloads ? [] : [run(`Download (${megabytes(pack.bytes)})`, "pack", pack.pack)]),
+          ),
+        );
+      const clear = run("Clear", "clear-cache");
+      clear.disabled = !found.cache.entries;
+      rows.push(
+        item("Preview cache", "", "", `${megabytes(found.cache.bytes)} of saved previews. Clearing it is safe; designs are not touched.`, clear),
+      );
+      $("upkeep-items").replaceChildren(...rows);
+    }
+
+    async function loadUpkeep() {
+      if (working) return;
+      try {
+        const found = await api("/api/upkeep");
+        if (!working) showUpkeep(found);
+      } catch (error) {
+        if (error.status) $("upkeep-problem").textContent = error.message;
+      }
+    }
+
+    async function upkeep(action, name) {
+      working = true;
+      $("upkeep-problem").textContent = "";
+      $("upkeep-done").textContent = action === "update" || action === "pack" ? "Downloading… this can take a few minutes." : "Working…";
+      $("upkeep-items").querySelectorAll("button").forEach((entry) => (entry.disabled = true));
+      try {
+        const result = await api("/api/upkeep", { action, name });
+        showUpkeep(result.status, result.available);
+        $("upkeep-done").textContent = result.message;
+      } catch (error) {
+        $("upkeep-done").textContent = "";
+        $("upkeep-problem").textContent = error.message;
+      }
+      working = false;
+      if ($("upkeep-problem").textContent) loadUpkeep();
+    }
+
+    let polls = 0;
+
     async function refresh() {
       if (waiting || !$("gone").hidden) return;
       try {
         const next = await api("/api/state");
         if (!waiting) render(next);
       } catch (error) {
-        if (!waiting) gone();
+        if (!waiting && !error.status) gone();
+        return;
+      }
+      // An agent may be at work: show new and changed designs, in the open preview too.
+      if (tab === "designs" && !document.hidden && ++polls % 2 === 0) {
+        await loadDocuments();
+        if (shown && modifiedOf(shown.path) && modifiedOf(shown.path) !== shown.modified) openPreview(shown.path, shown.page);
       }
     }
+    showTab(tab);
     if (key) {
       api("/api/state").then(render, () => gone());
       setInterval(refresh, 2000);

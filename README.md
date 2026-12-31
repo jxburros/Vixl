@@ -55,8 +55,8 @@ vixl mcp --workspace .
 Windows installer, macOS and Linux, and a source checkout.
 
 No terminal: open **Vixl** from the Start menu (Windows installer; `vixl start --shortcut` adds it to your
-applications after a pip install), choose the workspace folder in your system's folder dialog, press **Start
-workspace** and give your agent app the address shown. See
+applications after a pip install), open a workspace folder and press **Connect** beside your agent app. The same page
+previews the designs in the workspace and updates Vixl. See
 [start a workspace without a terminal](docs/reference/interfaces.md#start-a-workspace-without-a-terminal).
 
 Then ask for something with a deadline in it: "A 1080x1350 launch poster for the Saturday market, our brand

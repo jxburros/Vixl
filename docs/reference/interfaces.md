@@ -125,15 +125,38 @@ If the client cannot find `vixl` on PATH, use the absolute executable path, norm
 
 `vixl start` opens the launcher, a page in your browser that is served from your own machine:
 
-1. **Choose folder…** opens your system's folder dialog (Finder, Explorer, or the GNOME or KDE dialog). Where there
-   is none, the page shows its own folder browser, which can also create a folder. Folders you used before are
-   listed under the button.
-2. **Start workspace** starts the server `vixl mcp --workspace FOLDER --http` starts, on `127.0.0.1` port 8766 (the
-   next free port up to 8775 when that one is taken).
-3. The page then shows the address to give your agent app (`http://127.0.0.1:8766/mcp`), the same address as a
-   settings entry, and under "My app starts Vixl itself" a stdio entry for the chosen folder with the full path of
-   the `vixl` command. **Stop** closes the workspace, **Open folder** shows it in the file manager and **Quit Vixl**
-   ends the launcher.
+1. **Open a workspace…** opens your system's folder dialog (Finder, Explorer, or the GNOME or KDE dialog) and starts
+   the folder you choose. Where there is no dialog, or it stays hidden behind other windows (**Choose on this page
+   instead**), the page shows its own folder browser, which can also create a folder. **Open another…** and the
+   recent list switch to a different workspace, also while one is running; the address stays the same.
+2. **Designs** shows every `.vixl` file in the workspace, newest first, with a picture. Choose one to see it larger
+   and turn its pages. **Save a copy as** writes a PNG, SVG, PDF or (for a document with pages) PowerPoint file beside
+   the design under a name that is free. The page never changes a design, and it follows an agent's edits as they are
+   saved.
+3. **Connect an agent** adds Vixl to an app's MCP settings for the open workspace: Claude Desktop, Claude Code, Cursor,
+   VS Code and Codex, when they are on this computer. The app then starts Vixl by itself, so the launcher does not have
+   to stay open; restart the app to load the change. An app that is connected to another workspace says so and can be
+   moved to this one. For any other app the page has the entry to paste, and the address for apps that connect over
+   HTTP.
+4. **Maintenance** checks for and installs updates, switches automatic updates on or off and goes back to the previous
+   version (Windows installer; a pip, pipx or uv install shows how it is updated instead), adds Vixl to your
+   applications, downloads the content packs and clears the preview cache.
+
+While a workspace is running, the launcher serves it as `vixl mcp --workspace FOLDER --http` does, on `127.0.0.1` port
+8766 (the next free port up to 8775 when that one is taken). **Stop** closes that server; the designs stay visible.
+**Quit Vixl** ends the launcher.
+
+Connecting an app changes only the `vixl` entry of its settings file and copies the file to `NAME.vixl-backup` beside
+it first. A file Vixl cannot rewrite faithfully (JSON with comments, an unusual TOML layout) is left alone, and the page
+says what to add by hand:
+
+| App | Settings file |
+| --- | --- |
+| Claude Desktop | `claude_desktop_config.json` in `%APPDATA%\Claude`, `~/Library/Application Support/Claude` or `~/.config/Claude` |
+| Claude Code | `~/.claude.json` (user scope) |
+| Cursor | `~/.cursor/mcp.json` |
+| VS Code | `mcp.json` in the default profile's `Code/User` folder |
+| Codex | `~/.codex/config.toml` |
 
 No terminal is needed once there is something to click:
 

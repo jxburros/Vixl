@@ -73,16 +73,32 @@ def app_bundle(command):
     return plist, script
 
 
+def location(*, platform=None, home=None, environ=None):
+    """Where ``install`` puts the shortcut on this platform."""
+    from ...errors import require
+
+    platform = sys.platform if platform is None else platform
+    environ = os.environ if environ is None else environ
+    home = Path(home or Path.home())
+    if platform == "darwin":
+        return home / "Applications" / f"{NAME}.app"
+    if platform == "win32":
+        base = environ.get("APPDATA")
+        require(base, "APPDATA is not set, so the Start menu folder is unknown", "unsupported")
+        return Path(base) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / f"{NAME}.lnk"
+    return Path(environ.get("XDG_DATA_HOME") or home / ".local" / "share") / "applications" / "vixl.desktop"
+
+
 def install(*, platform=None, home=None, environ=None, command=None, run=None):
     """Write (or refresh) the shortcut for this platform and report where it is."""
     from ...errors import require
 
     platform = sys.platform if platform is None else platform
     environ = os.environ if environ is None else environ
-    home = Path(home or Path.home())
     command = command or self_command(environ=environ)
+    target = location(platform=platform, home=home, environ=environ)
     if platform == "darwin":
-        app = home / "Applications" / f"{NAME}.app"
+        app = target
         plist, script = app_bundle(command)
         (app / "Contents" / "MacOS").mkdir(parents=True, exist_ok=True)
         (app / "Contents" / "Info.plist").write_text(plist, encoding="utf-8", newline="\n")
@@ -92,9 +108,7 @@ def install(*, platform=None, home=None, environ=None, command=None, run=None):
         return {"shortcut": str(app), "open": f"Open {NAME} from the Applications folder in your home folder, or "
                                               "with Spotlight"}
     if platform == "win32":
-        base = environ.get("APPDATA")
-        require(base, "APPDATA is not set, so the Start menu folder is unknown", "unsupported")
-        link = Path(base) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / f"{NAME}.lnk"
+        link = target
         link.parent.mkdir(parents=True, exist_ok=True)
         done = (run or subprocess.run)(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
@@ -104,8 +118,7 @@ def install(*, platform=None, home=None, environ=None, command=None, run=None):
                  "VIXL_LINK_COMMENT": COMMENT})
         require(done.returncode == 0, "Windows could not create the Start menu shortcut", "unsupported")
         return {"shortcut": str(link), "open": f"Open {NAME} from the Start menu"}
-    data = Path(environ.get("XDG_DATA_HOME") or home / ".local" / "share")
-    entry = data / "applications" / "vixl.desktop"
+    entry = target
     entry.parent.mkdir(parents=True, exist_ok=True)
     icon = Path(__file__).resolve().parents[2] / "data" / "brand" / "favicon-dark.svg"
     entry.write_text(desktop_entry(command, icon if icon.is_file() else None), encoding="utf-8", newline="\n")

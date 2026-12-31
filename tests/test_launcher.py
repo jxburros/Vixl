@@ -6,6 +6,7 @@ from pathlib import Path
 import plistlib
 import socket
 import threading
+import tomllib
 from types import SimpleNamespace
 from urllib.error import HTTPError
 from urllib.parse import quote
@@ -13,8 +14,9 @@ from urllib.request import Request, urlopen
 
 import pytest
 
+from vixl import Project
 from vixl.errors import VixlError
-from vixl.plugins.launcher import picker, server, shortcut
+from vixl.plugins.launcher import agents, documents, picker, server, shortcut, upkeep
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -50,7 +52,7 @@ def free_port():
 def launcher(tmp_path):
     FakeWorkspace.started = []
     return server.Launcher(directory=tmp_path / "state", port=free_port(), serve=FakeWorkspace,
-                           pick=lambda initial: ("unavailable", None), opener=lambda folder: None)
+                           pick=lambda initial, dialog: ("unavailable", None), opener=lambda folder: None)
 
 
 @pytest.fixture
@@ -133,6 +135,42 @@ def test_pick_tells_a_choice_from_a_cancel_from_no_dialog(tmp_path):
     assert picker.pick(run=lambda argv, **kw: done(0, b"/no/such/folder"), **where)[0] == "unavailable"
 
 
+@pytest.mark.parametrize("platform, error", [
+    ("win32", b"Add-Type : Cannot add type. Definition of new types is not supported in this language mode."),
+    ("linux", b"cannot open display: :0")])
+def test_a_dialog_that_fails_is_not_a_cancel(platform, error):
+    """PowerShell and zenity also exit 1 when they fail. Taken for a cancel, "Open a workspace" did nothing at all;
+    unavailable makes the page open its own folder browser."""
+    where = dict(platform=platform, environ={"DISPLAY": ":0"}, which=lambda name: name if name == "zenity" else None,
+                 frozen=True)
+    assert picker.pick(run=lambda argv, **kw: done(1, err=error), **where) == ("unavailable", None)
+    cancel = picker.CANCELLED if platform == "win32" else 1
+    assert picker.pick(run=lambda argv, **kw: done(cancel, err=b"Gtk-WARNING"), **where) == ("cancelled", None)
+    assert f"exit {picker.CANCELLED}" in picker.POWERSHELL and "exit 1" not in picker.POWERSHELL
+
+
+@pytest.mark.skipif(os.name == "nt", reason="stands in for the dialog with a shell script")
+def test_dismiss_closes_an_open_dialog_without_opening_the_next(tmp_path):
+    script = tmp_path / "zenity"
+    script.write_text(f"#!/bin/sh\ntouch '{tmp_path}/open'\nexec sleep 30\n")
+    script.chmod(0o755)
+    dialog, seen = picker.Dialog(), []
+
+    def run(argv, **options):
+        seen.append(argv[0])
+        return dialog.run([str(script)], **options)
+
+    result = []
+    thread = threading.Thread(target=lambda: result.append(picker.pick(
+        run=run, dialog=dialog, platform="linux", environ={"DISPLAY": ":0"}, which=lambda name: name, frozen=True)))
+    thread.start()
+    while not (tmp_path / "open").exists():
+        thread.join(0.02)
+    dialog.dismiss()
+    thread.join(10)
+    assert result == [("cancelled", None)] and seen == ["zenity"]
+
+
 def test_pick_falls_through_to_the_next_dialog(tmp_path):
     seen = []
 
@@ -203,6 +241,32 @@ def test_start_serves_the_chosen_folder_and_remembers_it(launcher, tmp_path):
     assert again["recent"][0]["path"] == str(folder.resolve()) and again["start_in"] == str(tmp_path.resolve())
 
 
+def test_another_workspace_opens_while_one_runs(launcher, tmp_path):
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+    launcher.start(str(tmp_path / "a"))
+    launcher.pick = lambda initial, dialog: ("picked", str(tmp_path / "b"))
+    picked = launcher.pick_folder()
+    # Picking leaves the running one alone and names the choice, which start then switches to.
+    assert picked["folder"] == str((tmp_path / "b").resolve()) and picked["state"]["name"] == "a"
+    state = launcher.start(picked["folder"])
+    assert state["status"] == "running" and state["name"] == "b"
+    assert [workspace.running for workspace in FakeWorkspace.started] == [False, True]
+
+
+def test_a_folder_stays_open_when_its_server_cannot_start(launcher, tmp_path):
+    class Broken(FakeWorkspace):
+        def start(self):
+            raise VixlError("server_failed", "no")
+
+    (tmp_path / "a").mkdir()
+    launcher.serve = Broken
+    with pytest.raises(VixlError):
+        launcher.start(str(tmp_path / "a"))
+    state = launcher.state()
+    assert state["status"] == "idle" and state["name"] == "a" and state["recent"]
+
+
 def test_start_refuses_a_missing_folder_and_the_home_folder(launcher, tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     for folder, code in ((str(tmp_path / "gone"), "not_found"), (str(tmp_path), "unsafe_workspace"),
@@ -254,7 +318,7 @@ def test_page_is_self_contained(served):
         html = reply.read().decode()
         assert reply.headers["X-Frame-Options"] == "DENY" and reply.headers["Cache-Control"] == "no-store"
         assert "connect-src 'self'" in reply.headers["Content-Security-Policy"]
-    assert "__VIXL_" not in html and "Choose folder" in html
+    assert "__VIXL_" not in html and "Open a workspace" in html
     # No request leaves the machine: every src and href is inline data.
     assert "https://" not in html and "http://" not in html.replace("http://www.w3.org", "")
     # The key travels in the fragment, which browsers do not send, and is not in the page.
@@ -313,11 +377,11 @@ def test_page_flow_choose_start_stop(served, launcher, tmp_path):
 
 def test_native_dialog_result_selects_the_folder(served, launcher, tmp_path):
     (tmp_path / "designs").mkdir()
-    launcher.pick = lambda initial: ("picked", str(tmp_path / "designs"))
+    launcher.pick = lambda initial, dialog: ("picked", str(tmp_path / "designs"))
     status, picked = served.call("/api/pick", {})
     assert picked["result"] == "picked" and picked["state"]["name"] == "designs"
     assert picked["state"]["status"] == "idle"  # Choosing does not start it; Start does.
-    launcher.pick = lambda initial: ("cancelled", None)
+    launcher.pick = lambda initial, dialog: ("cancelled", None)
     assert served.call("/api/pick", {})[1]["result"] == "cancelled"
     assert served.call("/api/state")[1]["name"] == "designs"
 
@@ -340,6 +404,283 @@ def test_a_stale_instance_record_is_not_a_running_launcher(tmp_path):
     assert server.running_instance(tmp_path) is None
     (tmp_path / "launcher.json").write_text("not json")
     assert server.running_instance(tmp_path) is None
+
+
+# Designs
+
+
+@pytest.fixture
+def designs(tmp_path):
+    folder = tmp_path / "designs"
+    (folder / "social").mkdir(parents=True)
+    (folder / ".hidden").mkdir()
+    Project(200, 100, background="#ff0000").save(folder / "poster.vixl")
+    deck = Project(160, 90, background="#ffffff")
+    deck.apply([{"type": "page", "action": "add", "name": name} for name in ("one", "two")])
+    deck.save(folder / "social" / "deck.vixl")
+    Project(10, 10).save(folder / ".hidden" / "old.vixl")
+    (folder / "notes.txt").write_text("x")
+    (folder / "broken.vixl").write_text("not a design")
+    for age, name in enumerate(("social/deck.vixl", "poster.vixl", "broken.vixl")):
+        os.utime(folder / name, (1_000_000 - age, 1_000_000 - age))
+    return folder
+
+
+def test_designs_are_listed_newest_first_without_hidden_folders(designs):
+    found = documents.listing(designs)
+    assert [(item["path"], item["folder"]) for item in found["documents"]] == [
+        ("social/deck.vixl", "social"), ("poster.vixl", ""), ("broken.vixl", "")]
+    assert found["truncated"] is False
+
+
+def test_a_large_folder_is_listed_in_part_and_says_so(designs, monkeypatch):
+    monkeypatch.setattr(documents, "MAX_DOCUMENTS", 1)
+    found = documents.listing(designs)
+    assert len(found["documents"]) == 1 and found["truncated"]
+
+
+def test_preview_is_a_small_png_that_follows_the_file(served, launcher, designs):
+    import io
+
+    from PIL import Image
+
+    def preview(query):
+        with urlopen(Request(f"{served.base}/api/preview?{query}", headers={"X-Vixl-Key": launcher.key}),
+                     timeout=20) as reply:
+            assert reply.headers["Content-Type"] == "image/png"
+            return Image.open(io.BytesIO(reply.read())).convert("RGB")
+
+    assert served.call("/api/documents")[0] == 404  # No workspace is open yet.
+    served.call("/api/choose", {"folder": str(designs)})  # Looking needs no running server.
+    before = (designs / "poster.vixl").read_bytes()
+    image = preview("path=poster.vixl&width=50")
+    assert image.size == (50, 25) and image.getpixel((5, 5)) == (255, 0, 0)
+    assert (designs / "poster.vixl").read_bytes() == before
+    Project(200, 100, background="#0000ff").save(designs / "poster.vixl", overwrite=True)
+    assert preview("path=poster.vixl&width=50").getpixel((5, 5)) == (0, 0, 255)
+    assert preview("path=social/deck.vixl&page=2&width=160").size == (160, 90)
+    assert served.call("/api/preview?path=poster.vixl&width=-1")[0] == 400
+    status, details = served.call("/api/document?path=social/deck.vixl")
+    assert status == 200 and len(details["pages"]) >= 2 and "pptx" in [item["format"] for item in details["formats"]]
+    assert "pptx" not in [item["format"] for item in served.call("/api/document?path=poster.vixl")[1]["formats"]]
+
+
+def test_a_broken_design_is_an_error_message_not_a_lost_connection(served, launcher, designs, monkeypatch):
+    served.call("/api/choose", {"folder": str(designs)})
+    status, answer = served.call("/api/document?path=broken.vixl")
+    assert status == 400 and answer["error"] == "invalid_project"
+
+    def fail(*args, **kwargs):
+        raise ZeroDivisionError
+
+    monkeypatch.setattr(launcher.documents, "preview", fail)
+    assert served.call("/api/preview?path=poster.vixl")[0] == 500
+
+
+def test_only_designs_inside_the_workspace_are_reachable(served, designs, tmp_path):
+    Project(10, 10).save(tmp_path / "outside.vixl")
+    served.call("/api/choose", {"folder": str(designs)})
+    paths = ["../outside.vixl", str(tmp_path / "outside.vixl"), "notes.txt"]
+    if os.name != "nt":
+        (designs / "link.vixl").symlink_to(tmp_path / "outside.vixl")
+        paths.append("link.vixl")
+    for path in paths:
+        for route in ("document", "preview"):
+            assert served.call(f"/api/{route}?path={quote(path, safe='')}")[0] == 403, path
+        assert served.call("/api/save-copy", {"document": path, "format": "png"})[0] == 403
+        assert served.call("/api/open", {"document": path})[0] == 403
+
+
+def test_a_saved_copy_never_replaces_a_file(served, launcher, designs):
+    served.call("/api/choose", {"folder": str(designs)})
+    copy = {"document": "poster.vixl", "format": "png"}
+    assert served.call("/api/save-copy", copy) == (200, {"saved": "poster.png"})
+    (designs / "poster.png").write_text("mine")
+    assert served.call("/api/save-copy", copy) == (200, {"saved": "poster-2.png"})
+    assert (designs / "poster.png").read_text() == "mine"
+    # An image holds one page and says which; a PDF holds them all.
+    deck = {"document": "social/deck.vixl", "page": 2}
+    assert served.call("/api/save-copy", {**deck, "format": "png"})[1] == {"saved": "social/deck-page-2.png"}
+    assert served.call("/api/save-copy", {**deck, "format": "pdf"})[1] == {"saved": "social/deck.pdf"}
+    pypdf = pytest.importorskip("pypdf")
+    pages = served.call("/api/document?path=social/deck.vixl")[1]["pages"]
+    assert len(pypdf.PdfReader(designs / "social" / "deck.pdf").pages) == len(pages)
+    assert served.call("/api/save-copy", {**copy, "format": "exe"})[0] == 400
+
+
+def test_show_in_files_opens_the_folder_of_the_design(served, launcher, designs):
+    opened = []
+    launcher.opener = opened.append
+    served.call("/api/choose", {"folder": str(designs)})
+    served.call("/api/open", {"document": "social/deck.vixl"})
+    assert opened == [(designs / "social").resolve()]
+
+
+# Agent apps
+
+
+WANTED = {"command": "/opt/vixl", "args": ["mcp", "--workspace", "/designs"]}
+
+
+def app(ident, home, platform="linux", environ=None):
+    return next(app for app in agents.apps(platform=platform, environ=environ or {}, home=home) if app["id"] == ident)
+
+
+def test_each_platform_keeps_agent_settings_in_its_own_place(tmp_path):
+    def places(platform, environ=None):
+        return {item["id"]: item["file"].relative_to(tmp_path).as_posix()
+                for item in agents.apps(platform=platform, environ=environ or {}, home=tmp_path)}
+
+    mac, linux = places("darwin"), places("linux")
+    assert mac["claude-desktop"] == "Library/Application Support/Claude/claude_desktop_config.json"
+    assert mac["vscode"] == "Library/Application Support/Code/User/mcp.json"
+    assert linux["vscode"] == ".config/Code/User/mcp.json" and linux["codex"] == ".codex/config.toml"
+    assert linux["claude-code"] == ".claude.json" and linux["cursor"] == ".cursor/mcp.json"
+    assert places("win32")["claude-desktop"] == "AppData/Roaming/Claude/claude_desktop_config.json"
+    packaged = tmp_path / "AppData/Local/Packages/Claude_abc/LocalCache/Roaming/Claude"
+    packaged.mkdir(parents=True)
+    assert places("win32")["claude-desktop"].startswith("AppData/Local/Packages/Claude_abc/")
+    assert not any(item["found"] for item in agents.apps(platform="linux", environ={}, home=tmp_path))
+
+
+def test_connecting_changes_only_the_vixl_entry_and_keeps_a_backup(tmp_path):
+    cursor = tmp_path / ".cursor" / "mcp.json"
+    cursor.parent.mkdir()
+    before = '{"theme": "é", "mcpServers": {"a": {"command": "b"}, "vixl": {"url": "http://x", "env": {"K": "v"}}}}'
+    cursor.write_text(before, encoding="utf-8")
+    if os.name != "nt":
+        cursor.chmod(0o600)
+    assert agents.describe(app("cursor", tmp_path), WANTED)["status"] == "other"
+    agents.change(app("cursor", tmp_path), WANTED)
+    # The person's own keys in the entry stay; how to reach the server is replaced.
+    assert json.loads(cursor.read_text(encoding="utf-8")) == {
+        "theme": "é", "mcpServers": {"a": {"command": "b"}, "vixl": {**WANTED, "env": {"K": "v"}}}}
+    assert (cursor.parent / "mcp.json.vixl-backup").read_text(encoding="utf-8") == before
+    if os.name != "nt":
+        assert cursor.stat().st_mode & 0o777 == 0o600
+    assert agents.describe(app("cursor", tmp_path), WANTED)["status"] == "ready"
+    moved = {**WANTED, "args": ["mcp", "--workspace", "/other"]}
+    assert agents.describe(app("cursor", tmp_path), moved) | {"file": ""} == {
+        "id": "cursor", "title": "Cursor", "file": "", "status": "other", "workspace": "/designs"}
+    agents.change(app("cursor", tmp_path), None)
+    assert json.loads(cursor.read_text(encoding="utf-8")) == {"theme": "é", "mcpServers": {"a": {"command": "b"}}}
+
+
+def test_a_new_settings_file_has_the_shape_the_app_reads(tmp_path):
+    for folder in (".config/Code", ".claude", ".codex"):
+        (tmp_path / folder).mkdir(parents=True)
+    for ident in ("vscode", "claude-code", "codex"):
+        agents.change(app(ident, tmp_path), WANTED)
+    assert json.loads((tmp_path / ".config/Code/User/mcp.json").read_text()) == {
+        "servers": {"vixl": {"type": "stdio", **WANTED}}}
+    assert json.loads((tmp_path / ".claude.json").read_text()) == {"mcpServers": {"vixl": {"type": "stdio", **WANTED}}}
+    assert tomllib.loads((tmp_path / ".codex/config.toml").read_text()) == {"mcp_servers": {"vixl": WANTED}}
+
+
+def test_codex_settings_keep_their_comments_and_other_tables(tmp_path):
+    config = tmp_path / ".codex" / "config.toml"
+    config.parent.mkdir()
+    windows = {"command": "C:\\Vixl\\vixl.exe", "args": ["mcp", "--workspace", 'C:\\Été "x"']}
+    config.write_text('# mine\nmodel = "m"\n\n[mcp_servers.vixl]\ncommand = "old"\nargs = [\n  "mcp",\n]\n'
+                      'startup_timeout_sec = 20\n\n[mcp_servers.vixl.env]\nK = "v"\n\n[mcp_servers.b]\n'
+                      'command = "b" # keep\n', encoding="utf-8")
+    agents.change(app("codex", tmp_path), windows)
+    text = config.read_text(encoding="utf-8")
+    assert text.startswith('# mine\nmodel = "m"\n') and 'command = "b" # keep' in text
+    assert tomllib.loads(text)["mcp_servers"] == {
+        "b": {"command": "b"}, "vixl": {**windows, "startup_timeout_sec": 20, "env": {"K": "v"}}}
+    agents.change(app("codex", tmp_path), None)
+    assert tomllib.loads(config.read_text(encoding="utf-8")) == {
+        "model": "m", "mcp_servers": {"b": {"command": "b"}}}
+
+
+@pytest.mark.parametrize("ident, file, text", [
+    ("cursor", ".cursor/mcp.json", '{\n  // mine\n  "mcpServers": {}\n}'),
+    ("cursor", ".cursor/mcp.json", '{"mcpServers": []}'),
+    ("codex", ".codex/config.toml", 'mcp_servers = { b = { command = "b" } }\n'),
+    ("codex", ".codex/config.toml", 'x = """\n[mcp_servers.vixl]\n"""\n'),
+])
+def test_settings_vixl_cannot_rewrite_faithfully_are_left_alone(tmp_path, ident, file, text):
+    path = tmp_path / file
+    path.parent.mkdir()
+    path.write_text(text)
+    with pytest.raises(VixlError) as error:
+        agents.change(app(ident, tmp_path), WANTED)
+    assert error.value.code == "unsupported" and str(path) in str(error.value)
+    assert path.read_text() == text and [item.name for item in path.parent.iterdir()] == [path.name]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symbolic links need a privilege on Windows")
+def test_a_linked_settings_file_stays_a_link(tmp_path):
+    (tmp_path / ".cursor").mkdir()
+    (tmp_path / "dotfiles.json").write_text("{}")
+    link = tmp_path / ".cursor" / "mcp.json"
+    link.symlink_to(tmp_path / "dotfiles.json")
+    agents.change(app("cursor", tmp_path), WANTED)
+    assert link.is_symlink() and "vixl" in json.loads((tmp_path / "dotfiles.json").read_text())["mcpServers"]
+
+
+def test_page_connects_and_disconnects_an_app(served, tmp_path, monkeypatch):
+    everything = agents.apps
+    monkeypatch.setattr(agents, "apps", lambda: [
+        item for item in everything(platform="linux", environ={}, home=tmp_path) if item["id"] in ("cursor", "codex")])
+    (tmp_path / ".cursor").mkdir()
+    (tmp_path / "designs").mkdir()
+    assert served.call("/api/connect", {"app": "cursor"})[0] == 404  # No workspace to connect it to.
+    served.call("/api/choose", {"folder": str(tmp_path / "designs")})
+
+    def statuses(answer):
+        return {item["id"]: item["status"] for item in answer[1]["agents"]}
+
+    assert statuses(served.call("/api/agents")) == {"cursor": "none", "codex": "missing"}
+    assert statuses(served.call("/api/connect", {"app": "cursor"}))["cursor"] == "ready"
+    assert statuses(served.call("/api/disconnect", {"app": "cursor"}))["cursor"] == "none"
+    assert served.call("/api/connect", {"app": "codex"})[0] == 404
+    assert served.call("/api/connect", {"app": "nope"})[0] == 404
+
+
+# Maintenance
+
+
+def test_upkeep_without_the_windows_installer(served, tmp_path, monkeypatch):
+    monkeypatch.delenv("VIXL_MANAGED_ROOT", raising=False)
+    monkeypatch.setattr(shortcut, "location", lambda: tmp_path / "vixl.desktop")
+    monkeypatch.setattr(shortcut, "install", lambda: {"open": "Open Vixl from your applications menu"})
+    status, found = served.call("/api/upkeep")
+    assert status == 200 and found["updates"]["managed"] is False and "pip" in found["updates"]["message"]
+    assert found["shortcut"] == {"installed": False, "path": str(tmp_path / "vixl.desktop")}
+    assert {pack["pack"] for pack in found["packs"]} == {"emojis", "fonts"}
+    assert served.call("/api/upkeep", {"action": "shortcut"})[1]["message"].startswith("Open Vixl")
+    assert served.call("/api/upkeep", {"action": "check-updates"})[0] == 400
+    assert served.call("/api/upkeep", {"action": "rm"})[0] == 400
+
+
+def test_upkeep_runs_the_managed_updater(tmp_path, monkeypatch):
+    from vixl import updater
+
+    (tmp_path / "install.json").write_text(json.dumps(
+        {"protocol": 1, "current": "0.1.0", "previous": None, "pending": None, "auto": True}))
+    monkeypatch.setenv("VIXL_MANAGED_ROOT", str(tmp_path))
+    release = {"version": "0.2.0", "release_url": "https://example.test"}
+    monkeypatch.setattr(updater, "latest", lambda: release)
+    checked = upkeep.act("check-updates")
+    assert checked["available"] and checked["message"] == "Vixl 0.2.0 is available."
+    assert upkeep.act("updates-off")["status"]["updates"]["automatic"] is False
+    release["version"] = "0.1.0"
+    assert upkeep.act("update")["message"] == "Vixl 0.1.0 is the newest version."
+    with pytest.raises(VixlError) as error:
+        upkeep.act("roll-back")
+    assert error.value.code == "update_error"
+
+
+def test_upkeep_downloads_a_pack_and_clears_the_cache(monkeypatch):
+    from vixl import packs, render_cache
+
+    fetched = []
+    monkeypatch.setattr(packs, "install", fetched.append)
+    monkeypatch.setattr(render_cache, "clear", lambda: {"removed": 3})
+    assert upkeep.act("pack", "emojis")["message"] == "Emoji artwork downloaded." and fetched == ["emojis"]
+    assert upkeep.act("clear-cache")["message"] == "Removed 3 cached previews."
 
 
 # The real workspace server
