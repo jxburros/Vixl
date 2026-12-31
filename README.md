@@ -16,7 +16,7 @@ It runs through MCP, CLI, Python or REST, so there is no canvas to open. People 
 interfaces; the product is built for the agent at the keyboard.
 
 Pre-1.0 and in Beta: breaking changes are allowed and noted in the [changelog](CHANGELOG.md#0270).
-Source version: **0.38.0** (release pending). Run `vixl --version` to check your runtime; record the Git commit when using a
+Source version: **0.39.0** (release pending). Run `vixl --version` to check your runtime; record the Git commit when using a
 source checkout.
 
 **Who can use Vixl for free.** Individuals, and companies that have fewer than 100 people working for them
@@ -55,8 +55,8 @@ vixl mcp --workspace .
 Windows installer, macOS and Linux, and a source checkout.
 
 No terminal: open **Vixl** from the Start menu (Windows installer; `vixl start --shortcut` adds it to your
-applications after a pip install), choose the workspace folder in your system's folder dialog, press **Start
-workspace** and give your agent app the address shown. See
+applications after a pip install), open a workspace folder and press **Connect** beside your agent app. The same page
+previews the designs in the workspace and updates Vixl. See
 [start a workspace without a terminal](docs/reference/interfaces.md#start-a-workspace-without-a-terminal).
 
 Then ask for something with a deadline in it: "A 1080x1350 launch poster for the Saturday market, our brand

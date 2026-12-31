@@ -1,4 +1,5 @@
-"""The launcher's local control page: choose a workspace folder, start and stop its MCP server.
+"""The launcher's local control page: open a workspace folder, run its MCP server, look at its designs, connect
+agent apps and keep Vixl up to date.
 
 ``Launcher`` holds the state and ``serve`` answers the page on loopback with the standard library, so the launcher
 needs no optional package. The workspace itself is the ordinary ``vixl mcp --http`` server, run on a thread of this
@@ -27,7 +28,7 @@ RECENT = 8
 IDLE_EXIT = 30 * 60  # Seconds without a page or a running workspace before the launcher stops itself.
 MAX_BODY = 65536
 # The page is one file with inline style and script; it may only talk back to this server.
-PAGE_POLICY = ("default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+PAGE_POLICY = ("default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
                "connect-src 'self'; base-uri 'none'; form-action 'none'")
 STATUS = {"not_found": 404, "forbidden": 403}
 
@@ -144,12 +145,16 @@ class Launcher:
     """What the page shows and does. ``pick``, ``serve`` and ``opener`` are replaced in tests."""
 
     def __init__(self, *, limits=None, port=MCP_PORT, directory=None, pick=None, serve=None, opener=None):
+        from .documents import Documents
         from .picker import pick as system_pick
 
         self.limits, self.port = limits, port
         self.directory = Path(directory) if directory else state_dir()
         self.key = secrets.token_urlsafe(24)
-        self.pick, self.serve, self.opener = pick or system_pick, serve or Workspace, opener or open_folder
+        # ``pick(initial, dialog)``: ``dialog.dismiss()`` closes the window it opened.
+        self.pick = pick or (lambda initial, dialog: system_pick(initial, dialog=dialog))
+        self.serve, self.opener = serve or Workspace, opener or open_folder
+        self.documents = Documents(limits)
         self.running = None
         self.chosen = None
         self.native = True  # False once the system dialog proved unavailable: the page then browses itself.
@@ -157,6 +162,7 @@ class Launcher:
         self.quit = threading.Event()
         self._lock = threading.RLock()
         self._picking = threading.Lock()
+        self._dialog = None
 
     # Recent folders
 
@@ -222,16 +228,32 @@ class Launcher:
         return self.state()
 
     def pick_folder(self, initial=None):
-        """Run the system folder dialog. ``result`` is picked, cancelled, busy or unavailable."""
+        """Run the system folder dialog. ``result`` is picked, cancelled, busy or unavailable; ``folder`` is the
+        checked choice. A running workspace is left alone: starting ``folder`` is what replaces it."""
+        from .picker import Dialog
+
         if not self._picking.acquire(blocking=False):
-            return {"result": "busy", "state": self.state()}
+            return {"result": "busy", "folder": None, "state": self.state()}
         try:
-            status, folder = self.pick(initial or self.state()["start_in"])
+            self._dialog = Dialog()
+            status, folder = self.pick(initial or self.state()["start_in"], self._dialog)
         finally:
+            self._dialog = None
             self._picking.release()
         if status == "unavailable":
             self.native = False
-        return {"result": status, "state": self.choose(folder) if status == "picked" else self.state()}
+        path = self.check(folder) if status == "picked" else None
+        with self._lock:
+            if path and self.running is None:
+                self.chosen = path
+            return {"result": status, "folder": str(path) if path else None, "state": self.state()}
+
+    def dismiss_dialog(self):
+        """Close the system folder dialog, for a person who cannot find its window."""
+        dialog = self._dialog
+        if dialog is not None:
+            dialog.dismiss()
+        return {"dismissed": dialog is not None}
 
     def start(self, folder=None):
         from ...errors import VixlError
@@ -241,14 +263,16 @@ class Launcher:
             if self.running is not None and self.running.alive() and self.running.folder == path:
                 return self.state()
             self.stop()
+            # The folder is open from here on: its designs can be looked at even when the server cannot start.
+            self.chosen = path
+            self.remember(path)
             port = next((p for p in range(self.port, self.port + PORT_SPAN) if not port_in_use(p)), None)
             if port is None:
                 raise VixlError("port_in_use", f"Ports {self.port} to {self.port + PORT_SPAN - 1} are all in use. "
                                 "Close the other program using them, or another Vixl, and try again.")
             workspace = self.serve(path, port, self.limits)
             workspace.start()
-            self.running, self.chosen = workspace, path
-            self.remember(path)
+            self.running = workspace
             print(f"vixl start: workspace {path} at {workspace.url}", file=sys.stderr)
             return self.state()
 
@@ -260,14 +284,42 @@ class Launcher:
                 self.running = None
             return self.state()
 
-    def open(self):
+    def folder(self):
+        """The open workspace folder, running or not."""
         from ...errors import require
 
         with self._lock:
             folder = self.running.folder if self.running else self.chosen
-        require(folder is not None and folder.is_dir(), "Choose a folder first", "not_found", field="folder")
-        self.opener(folder)
-        return {"opened": str(folder)}
+        require(folder is not None and folder.is_dir(), "Open a workspace first", "not_found", field="folder")
+        return folder
+
+    def open(self, document=None):
+        """Show the workspace, or the folder one of its designs is in, in the file manager."""
+        from .documents import resolve
+
+        folder = self.folder()
+        shown = resolve(folder, document).parent if document else folder
+        self.opener(shown)
+        return {"opened": str(shown)}
+
+    # Agent apps
+
+    def agents(self):
+        from .agents import apps, describe
+
+        wanted = self.state()["stdio"]
+        return {"agents": [describe(app, wanted) for app in apps()]}
+
+    def connect(self, ident, remove=False):
+        from ...errors import require
+        from .agents import apps, change
+
+        app = next((app for app in apps() if app["id"] == ident), None)
+        require(app is not None, "No such app", "not_found", field="app")
+        if not remove:
+            self.folder()
+        change(app, None if remove else self.state()["stdio"])
+        return self.agents()
 
     def idle(self, now=None):
         """Whether nobody has needed the launcher for ``IDLE_EXIT`` seconds."""
@@ -291,16 +343,46 @@ def page():
 
 def handler(launcher, shutdown):
     """The request handler class for one launcher; ``shutdown`` stops the control server."""
-    from ...errors import VixlError
+    from ...errors import VixlError, require
+    from . import documents, upkeep
     from .picker import listing, make_folder
 
     posts = {
         "/api/pick": lambda body: launcher.pick_folder(body.get("initial")),
+        "/api/check": lambda body: {"folder": str(launcher.check(body.get("folder")))},
         "/api/choose": lambda body: launcher.choose(body.get("folder")),
         "/api/start": lambda body: launcher.start(body.get("folder")),
         "/api/stop": lambda body: launcher.stop(),
-        "/api/open": lambda body: launcher.open(),
+        "/api/open": lambda body: launcher.open(body.get("document")),
+        "/api/pick-dismiss": lambda body: launcher.dismiss_dialog(),
+        "/api/save-copy": lambda body: launcher.documents.save_copy(
+            launcher.folder(), body.get("document"), body.get("format"), page_number(body.get("page"))),
+        "/api/connect": lambda body: launcher.connect(body.get("app")),
+        "/api/disconnect": lambda body: launcher.connect(body.get("app"), remove=True),
+        "/api/upkeep": lambda body: upkeep.act(body.get("action"), body.get("name")),
         "/api/folder": lambda body: {"path": make_folder(body.get("parent"), body.get("name"))},
+    }
+
+    def page_number(value):
+        require(value is None or type(value) is int and value > 0, "page is a page number", "invalid_input",
+                field="page")
+        return value
+
+    def number(query, name):
+        value = query.get(name)
+        require(value is None or value.isdecimal() and len(value) < 8, f"{name} is a number", "invalid_input",
+                field=name)
+        return int(value) if value else None
+
+    gets = {
+        "/api/state": lambda query: launcher.state(),
+        "/api/folders": lambda query: listing(query.get("path")),
+        "/api/documents": lambda query: documents.listing(launcher.folder()),
+        "/api/document": lambda query: launcher.documents.details(launcher.folder(), query.get("path")),
+        "/api/preview": lambda query: launcher.documents.preview(
+            launcher.folder(), query.get("path"), number(query, "page"), number(query, "width") or 480),
+        "/api/agents": lambda query: launcher.agents(),
+        "/api/upkeep": lambda query: upkeep.status(),
     }
 
     class Handler(BaseHTTPRequestHandler):
@@ -340,11 +422,15 @@ def handler(launcher, shutdown):
 
         def run(self, call):
             try:
-                self.answer(200, call())
+                result = call()
+                self.answer(200, result, "image/png" if isinstance(result, bytes) else "application/json")
             except VixlError as exc:
                 self.answer(STATUS.get(exc.code, 400), exc.as_dict())
             except OSError as exc:
                 self.answer(400, {"error": "io_error", "message": exc.strerror or str(exc)})
+            except Exception as exc:  # noqa: BLE001 - one unreadable design must not look like a stopped launcher
+                print(f"vixl start: {type(exc).__name__}: {exc}", file=sys.stderr)
+                self.answer(500, {"error": "internal_error", "message": f"Something went wrong ({type(exc).__name__})"})
 
         def do_GET(self):
             if self.refused():
@@ -352,10 +438,9 @@ def handler(launcher, shutdown):
             url = urlsplit(self.path)
             if url.path == "/":
                 self.answer(200, page().encode("utf-8"), "text/html; charset=utf-8")
-            elif url.path == "/api/state":
-                self.run(launcher.state)
-            elif url.path == "/api/folders":
-                self.run(lambda: listing(parse_qs(url.query).get("path", [None])[0]))
+            elif url.path in gets:
+                query = {name: values[0] for name, values in parse_qs(url.query).items()}
+                self.run(lambda: gets[url.path](query))
             else:
                 self.answer(404, {"error": "not_found", "message": "No such page"})
 

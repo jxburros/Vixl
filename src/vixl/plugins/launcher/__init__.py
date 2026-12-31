@@ -1,11 +1,13 @@
-"""Launcher: start a workspace from a window, with the operating system's folder dialog, instead of a terminal."""
+"""Launcher: open a workspace, look at its designs, connect agent apps and keep Vixl up to date from a page in the
+browser instead of a terminal."""
 
 PLUGIN = {
     "name": "launcher",
     "title": "Workspace launcher",
-    "summary": "vixl start: a local page that picks the workspace folder with the system folder dialog, starts and "
-               "stops its MCP server and shows the address to give an agent; --shortcut adds a clickable launcher.",
+    "summary": "vixl start: a local page that opens a workspace with the system folder dialog, runs its MCP server, "
+               "previews its designs, sets up agent apps on this machine and handles updates and downloads; "
+               "--shortcut adds a clickable launcher.",
     "kind": "interface",
-    "modules": ["commands", "picker", "server", "shortcut"],
+    "modules": ["agents", "commands", "documents", "picker", "server", "shortcut", "upkeep"],
     "hooks": {"cli-command": ["commands:command"]},
 }

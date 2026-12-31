@@ -11,8 +11,8 @@ def command(cmd, args, options, limits):
     from .server import MCP_PORT, Launcher, running_instance, serve, state_dir
 
     p = Parser(prog="vixl start", description="Open the Vixl launcher: a local page where you choose the workspace "
-               "folder with your system's folder dialog and start or stop its MCP server. No terminal is needed "
-               "once a shortcut exists (the Windows installer adds one; --shortcut adds one elsewhere)")
+               "folder with your system's folder dialog, look at its designs, connect agent apps on this machine "
+               "and update Vixl. No terminal is needed once a shortcut exists (the Windows installer adds one; --shortcut adds one elsewhere)")
     p.add_argument("--workspace", metavar="DIR", help="Start this folder at once instead of waiting for a choice")
     p.add_argument("--port", type=int, default=MCP_PORT, help="First port to try for the workspace's MCP server "
                    f"(default {MCP_PORT}; the next free one of ten is used)")

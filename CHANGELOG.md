@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.39.0
+
+The launcher covers the upkeep that needed a terminal: it opens another workspace while one runs, shows the designs in
+it, connects agent apps and updates Vixl.
+
+### Added
+
+- **Browse and preview designs in the launcher.** The **Designs** tab lists the workspace's `.vixl` files with
+  thumbnails, shows one larger with its pages, follows an agent's edits as they are saved, and saves a PNG, SVG, PDF or
+  PowerPoint copy beside the design under a free name. It never changes a design.
+- **Connect agent apps from the launcher.** The **Connect an agent** tab writes the `vixl` MCP entry for the open
+  workspace into the settings of Claude Desktop, Claude Code, Cursor, VS Code or Codex, moves it to another workspace
+  or removes it. Only that entry changes, the file is backed up first, and a file that cannot be rewritten faithfully
+  is left alone. The macOS and Windows settings locations are covered by unit tests only.
+- **Maintenance in the launcher.** Updates (check, install, automatic on or off, go back; Windows installer), the
+  applications-menu entry, the content packs and the preview cache.
+
+### Changed
+
+- **Opening a workspace is one step.** Choosing a folder in the launcher starts it; there is no separate **Start
+  workspace** press.
+
+### Fixed
+
+- **Another workspace can be opened while one is running.** The launcher hid the folder button and the recent folders
+  until the workspace was stopped. **Open another…** and the recent folders now switch to it, at the same address.
+- **A folder dialog that fails no longer looks like a cancel.** PowerShell, tkinter, zenity and kdialog exit with the
+  same code for both, so the button did nothing. The page now opens its own folder browser, and **Choose on this page
+  instead** closes a dialog that is hidden behind other windows.
+- A folder stays open in the launcher when its server cannot start, and an error in one request no longer looks like a
+  stopped launcher.
+
 ## 0.38.0
 
 A launcher for people who would rather not open a terminal: choose the workspace folder in a folder dialog, start it and

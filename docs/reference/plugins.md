@@ -174,7 +174,7 @@ A plugin that declares `requires: ["workspace_qa"]` can call these (see their mo
 | `spelling` (Spelling) | checks | An optional spelling check of drawn text with suggestions; English is bundled, other languages are content packs. | hooks: check, spell |
 | `lottie` (Lottie animation) | workflows | Export vector animations with native easing and time-remapped linked instances as Lottie JSON, dotLottie and strict Telegram TGS. | hooks: timeline-export-format |
 | `object_detect` (Object detection) | workflows | object-detect: propose groupings and kinds for undeclared objects from recipes, names and touching ink; a dry run unless apply is set, and offline unless a provider is named. | `object-detect` |
-| `launcher` (Workspace launcher) | interface | vixl start: a local page that picks the workspace folder with the system folder dialog, starts and stops its MCP server and shows the address to give an agent; --shortcut adds a clickable launcher. | hooks: cli-command |
+| `launcher` (Workspace launcher) | interface | vixl start: a local page that opens a workspace with the system folder dialog, runs its MCP server, previews its designs, sets up agent apps on this machine and handles updates and downloads; --shortcut adds a clickable launcher. | hooks: cli-command |
 
 ## Not separable yet
 
