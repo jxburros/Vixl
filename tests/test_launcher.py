@@ -6,6 +6,7 @@ from pathlib import Path
 import plistlib
 import socket
 import threading
+import time
 import tomllib
 from types import SimpleNamespace
 from urllib.error import HTTPError
@@ -300,6 +301,54 @@ def test_recent_list_drops_deleted_folders_and_keeps_the_newest_first(launcher, 
         launcher.start(str(tmp_path / name))
     (tmp_path / "b").rmdir()
     assert [item["name"] for item in launcher.state()["recent"]] == ["c", "a"]
+
+
+def recent_folders(launcher, *paths):
+    server.write_private(launcher.directory / "workspaces.json", {"recent": [str(path) for path in paths]})
+
+
+def test_an_unreadable_recent_folder_does_not_stop_the_page(served, launcher, tmp_path, monkeypatch):
+    """``Path.is_dir`` raises for a folder behind one the person may not read (Python 3.11 to 3.13). The page then
+    said that Vixl was not running, at every launch, because the folder stayed in the list."""
+    (tmp_path / "a").mkdir()
+    recent_folders(launcher, tmp_path / "locked", tmp_path / "a")
+    real = Path.is_dir
+
+    def is_dir(self, **options):
+        if self.name == "locked":
+            raise PermissionError(13, "Permission denied")
+        return real(self, **options)
+
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+    status, state = served.call("/api/state")
+    assert status == 200 and [item["name"] for item in state["recent"]] == ["a"]
+    assert launcher.start(str(tmp_path / "a"))["status"] == "running"
+
+
+def test_a_recent_folder_that_does_not_answer_does_not_hold_up_the_page(launcher, tmp_path, monkeypatch):
+    """A folder on a disconnected network drive can take a minute to answer; it appears once it does."""
+    for name in ("offline", "a"):
+        (tmp_path / name).mkdir()
+    recent_folders(launcher, tmp_path / "offline", tmp_path / "a")
+    real, answer, asked = Path.is_dir, threading.Event(), []
+
+    def is_dir(self, **options):
+        if self.name == "offline":
+            asked.append(self)
+            answer.wait(30)
+        return real(self, **options)
+
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+    try:
+        before = time.monotonic()
+        for _ in range(3):
+            assert [item["name"] for item in launcher.state()["recent"]] == ["a"]
+        assert time.monotonic() - before < 10 and len(asked) == 1
+        launcher.start(str(tmp_path / "a"))  # Opening another folder does not forget the silent one.
+    finally:
+        answer.set()
+    launcher._folders[str(tmp_path / "offline")]["thread"].join(10)
+    assert [item["name"] for item in launcher.state()["recent"]] == ["a", "offline"]
 
 
 def test_idle_launcher_stops_itself_only_when_nothing_runs(launcher, tmp_path):
@@ -752,6 +801,90 @@ def test_windows_shortcut_passes_paths_outside_the_script(tmp_path):
     with pytest.raises(VixlError):
         shortcut.install(platform="win32", home=tmp_path, environ={"APPDATA": str(tmp_path)},
                          command=["vixl.exe"], run=lambda argv, **kw: done(1))
+
+
+def shell_link(target, *, arguments=None, encoding="utf-16-le"):
+    """A Windows shortcut with an item list, link info, a working folder and, unless None, arguments."""
+    wide = encoding == "utf-16-le"
+    flags = 0x01 | 0x02 | 0x10 | (0x80 if wide else 0) | (0 if arguments is None else 0x20)
+    info = target.encode("ascii")
+    strings = ["C:\\Users\\you\\Documents", *([] if arguments is None else [arguments])]
+    return (b"\x4c\0\0\0" + bytes(16) + flags.to_bytes(4, "little") + bytes(52)
+            + (6).to_bytes(2, "little") + bytes(6) + (4 + len(info)).to_bytes(4, "little") + info
+            + b"".join(len(text).to_bytes(2, "little") + text.encode(encoding) for text in strings))
+
+
+def start_menu(tmp_path, content):
+    link = shortcut.location(platform="win32", environ={"APPDATA": str(tmp_path)})
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.write_bytes(content)
+    return link
+
+
+def test_only_the_start_menu_entry_of_an_early_installer_is_outdated(tmp_path):
+    def outdated(**where):
+        return shortcut.outdated(**{"platform": "win32", "frozen": True, "environ": {"APPDATA": str(tmp_path)}, **where})
+
+    assert not outdated()  # No entry
+    target = "C:\\Users\\you\\AppData\\Local\\Programs\\Vixl\\bin\\vixl.exe"
+    for encoding in ("utf-16-le", "ascii"):
+        for arguments in (None, ""):  # Windows may keep "no arguments" as an empty string.
+            start_menu(tmp_path, shell_link(target, arguments=arguments, encoding=encoding))
+            assert outdated()
+        start_menu(tmp_path, shell_link(target, arguments="start", encoding=encoding))
+        assert not outdated()
+    assert not outdated(frozen=False) and not outdated(platform="linux") and not outdated(environ={})
+    for other in (shell_link("C:\\Tools\\other.exe"), b"vixl.exe", b""):
+        start_menu(tmp_path, other)
+        assert not outdated()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="makes real Windows shortcuts")
+@pytest.mark.parametrize("arguments", [None, ""])
+def test_a_real_start_menu_entry_without_arguments_is_mended(tmp_path, arguments):
+    import subprocess
+
+    target = tmp_path / "bin" / "vixl.exe"
+    target.parent.mkdir()
+    target.write_bytes(b"")
+    environ = {**os.environ, "APPDATA": str(tmp_path)}
+    link = shortcut.location(environ=environ)
+    link.parent.mkdir(parents=True)
+    script = ("$link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK); "
+              "$link.TargetPath = $env:TARGET; $link.WorkingDirectory = $env:TEMP; "
+              + ("" if arguments is None else "$link.Arguments = ''; ") + "$link.Save()")
+    subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], check=True,
+                   env={**environ, "LINK": str(link), "TARGET": str(target)})
+    assert shortcut.link_arguments(link.read_bytes()) == ""
+    assert shortcut.outdated(frozen=True, environ=environ)
+    shortcut.install(environ=environ, command=[str(target)])
+    assert shortcut.link_arguments(link.read_bytes()) == "start"
+    assert not shortcut.outdated(frozen=True, environ=environ)
+
+
+def test_vixl_without_a_command_mends_an_old_start_menu_entry_and_opens_the_page(tmp_path, monkeypatch):
+    """Updates replace the runtime but not the entry, so clicking Vixl opened a command prompt and no page."""
+    from vixl import cli
+
+    opened, prompts, mended = [], [], []
+    old = [True]
+    monkeypatch.setenv("VIXL_LAUNCHER_DIR", str(tmp_path / "state"))
+    monkeypatch.setattr(shortcut, "outdated", lambda: old[0])
+    monkeypatch.setattr(shortcut, "install", lambda: (mended.append(True), old.clear(), old.append(False)))
+    monkeypatch.setattr(server, "serve", lambda launcher, **options: opened.append(options["browser"]))
+    monkeypatch.setattr(cli, "shell", lambda options: prompts.append(True))
+    assert cli.main([]) == 0
+    assert (opened, mended, prompts) == ([True], [True], [])
+    assert cli.main([]) == 0  # Once mended, ``vixl`` alone is the prompt again.
+    assert (opened, mended, prompts) == ([True], [True], [True])
+
+    def refuse():
+        raise VixlError("unsupported", "no")
+
+    old[0] = True
+    monkeypatch.setattr(shortcut, "install", refuse)
+    assert cli.main([]) == 0
+    assert len(opened) == 1 and len(prompts) == 2
 
 
 def test_self_command_prefers_the_stable_installed_launcher(tmp_path):

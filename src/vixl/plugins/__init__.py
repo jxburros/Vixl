@@ -82,6 +82,7 @@ HOOKS = {
                 "-> result}, or None when the durable job kind is not the plugin's; list the kinds in fn.KINDS",
     "cli-command": "fn(cmd, args, options, limits) -> result, or None when the top-level CLI command (vixl CMD ...) is "
                    "not the plugin's",
+    "cli-open": "fn(options, limits) -> result, or None to open the interactive prompt: vixl run without a command",
     "production-report": "fn(project, spec, report): add plugin keys to a campaign run's report (production.run)",
     "job-complete": "fn(event) -> delivery record or None: called once when a durable job, check-all or pipeline run "
                     "ends; event is {event, kind, id, status, state, counts, report, workspace, notify, error}",

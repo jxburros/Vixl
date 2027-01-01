@@ -507,6 +507,12 @@ def _dispatch(argv):
     if options.version:
         return __version__, options.json
     if not tokens:
+        from .plugins import hooks as plugin_hooks
+
+        for opened in plugin_hooks("cli-open"):
+            result = opened(options, Limits(max_pixels=options.max_pixels))
+            if result is not None:
+                return result, options.json and isinstance(result, dict)
         shell(options)
         return None, options.json
     if tokens[0] in ("--help", "-h", "help"):
@@ -1781,7 +1787,7 @@ def shell(options):
         import readline  # noqa: F401
     except ImportError:
         pass
-    print(f"Vixl {__version__} · type help, exit, or a command")
+    print(f"Vixl {__version__} · type start for the workspace page, help, exit, or a command")
     while True:
         try:
             line = input("vixl > ").strip()

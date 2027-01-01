@@ -162,11 +162,12 @@ No terminal is needed once there is something to click:
 
 | Install | How to open the launcher |
 | --- | --- |
-| Windows installer | **Vixl** in the Start menu. It runs in a minimized console window; closing that window stops the workspace. |
+| Windows installer | **Vixl** in the Start menu. It runs in a minimized console window; closing that window stops the workspace. If a window with a `vixl >` prompt opens instead, the entry comes from an installer older than 0.38: updates did not change it. Since 0.39.1 Vixl mends it on that click and opens the page; before that, type `start` there or run the newest installer. |
 | pip, pipx or uv, on any system | Run `vixl start --shortcut` once. It adds Vixl to the applications menu (Linux, `~/.local/share/applications/vixl.desktop`), to `~/Applications/Vixl.app` (macOS) or to the Start menu (Windows). |
 
 The launcher refuses the home folder and a whole drive as a workspace: choose or create a folder inside. It keeps
 running after you close the tab, so the agent stays connected, and opening Vixl again returns to the same page.
+A recent workspace that cannot be reached, such as one on a disconnected drive, is left out of the list until it can.
 With no workspace running and no page open it stops by itself after 30 minutes. The page and the server listen on
 loopback only, the page's calls carry a key that is new on every run, and the page loads nothing from the network.
 `vixl start --workspace DIR` starts a folder at once, `--port N` changes the first port tried and `--no-browser`
