@@ -394,6 +394,10 @@ def execute_design(project, op):
         previous = layer.get("text_layout")
         grown = layer.get("auto_size", True) or (bool(previous) and "height" not in previous)
         layer["text_layout"] = {k: deepcopy(v) for k, v in op.items() if k not in ("type", "target")}
+        from .richtext import active, refuse_bent
+
+        if active(layer):
+            refuse_bent(layer, "text-layout")
         if "wrap" not in op and "width" in op:
             # A wrap is kept when the box changes; a new box takes the document's default for its text.
             from .text import document_wrap, is_heading

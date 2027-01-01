@@ -133,9 +133,13 @@ def apply(layer):
     if layer.get("type") != "text" or not styled(layer):
         return layer
     from .richtext import active, paragraph_count, plain
+    from .text import bent
 
     mode = layer.get("text_transform", "none")
-    if (layer.get("tracking") or mode == "small-caps" or _hangs(layer) or hand_set(layer)) and not active(layer):
+    # Path and warped text keep the plain engine, which bends the glyphs and spaces them itself; the rich-text engine
+    # sets flat lines only, so a path or warp would be lost.
+    if ((layer.get("tracking") or mode == "small-caps" or _hangs(layer) or hand_set(layer)) and not active(layer)
+            and not bent(layer)):
         previous = layer.get("rich") or {}
         rich = {"spans": [{"text": layer["text"]}], "paragraphs": [{} for _ in range(paragraph_count(layer["text"]))]}
         if previous.get("line_basis") == "size":
@@ -147,7 +151,8 @@ def apply(layer):
         rich["ink_box"] = True
         layer["rich"] = rich
     if mode == "small-caps":
-        for span in layer["rich"]["spans"]:
+        # Bent text without spans has no small capitals: the letters stay as typed and the path or warp is kept.
+        for span in layer["rich"]["spans"] if active(layer) else ():
             span["small_caps"] = True
     elif mode != "none":
         if active(layer):

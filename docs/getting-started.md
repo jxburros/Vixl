@@ -58,7 +58,7 @@ For reproducible work, install an exact release rather than tracking `main` (a p
 replaced). The pin below is the newest release on PyPI; `main` may already carry a higher source version:
 
 ```bash
-python -m pip install 'vixl-engine==0.33.3'
+python -m pip install 'vixl-engine==0.39.1'
 ```
 
 Latest `main` may include changes beyond the tagged release while reporting the same

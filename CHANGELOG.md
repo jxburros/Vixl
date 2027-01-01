@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.40.0
+
+Letter spacing works on text along a path and on warped text, and the dependencies move to their current major versions.
+
+### Changed
+
+- **Breaking: rich-text spans on a path or warp are refused.** The path or warp was silently ignored and the text drawn
+  flat. `text-layout` with `path` or `warp` on text with spans, and `rich-text` or `text-style` on bent text, now fail
+  with `invalid_operation`. Documents already saved with both still open and draw as before.
+- **The `anthropic` extra accepts SDK 2.x** as well as 1.11 and later.
+- **The GitHub Action runs its steps on Node.js 24.** Self-hosted runners need version 2.327.1 or later, and SARIF upload
+  uses CodeQL Action 4.
+
+### Fixed
+
+- **`tracking` works on path and warped text.** A text layer with `tracking` and a `text-layout` `path` or `warp` lost
+  the path or warp and drew flat at the top-left corner of its box. The tracking is now added between the glyphs along
+  the bend in PNG, SVG and PDF. Small caps lost the path the same way; bent text now keeps its path and draws the
+  letters as typed.
+
 ## 0.39.1
 
 Vixl opens its page again from an old Start menu entry and when a recent workspace cannot be reached.

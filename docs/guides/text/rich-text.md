@@ -157,7 +157,8 @@ deleted line) and whether spans keep their own color, size or font after `text-s
 the text). Variables (`${name}`) work inside spans and keep the span's formatting, including page
 numbers (`${page}`) on a master. A timeline that keyframes `text` draws those frames as plain text.
 
-Warped text (`text-layout --warp`) and text on a path draw plain text only.
+Warped text (`text-layout --warp`) and text on a path draw plain text only: combining either with rich-text spans fails
+with `invalid_operation`. Layer `tracking` works on both.
 # Whitespace and inspectable metrics
 
 Plain `text` and rich-text spans preserve authored leading spaces and nonbreaking

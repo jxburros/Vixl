@@ -1138,6 +1138,16 @@ def active(layer):
     return bool(rich) and plain(rich) == layer.get("text")
 
 
+def refuse_bent(layer, operation):
+    """Refuse an edit that would put rich-text spans on a path or warp: this engine sets flat lines only, so the path
+    or warp would be lost. Checked when editing, not when validating, so documents saved with both still open."""
+    from .text import bent
+
+    require(not bent(layer),
+            f"Text {layer['name']!r}: rich-text spans cannot be set along a path or warped; use the layer's own "
+            f"tracking and text_transform, or remove the path or warp ({operation})", field="text_layout")
+
+
 def fonts_used(layer, fallback=PROOFING_FONT):
     """The stored font of each run of visible text a text layer draws: the layer font for plain
     text, and for rich text each span's own font (``font`` on the span) or else the layer font."""
@@ -1367,6 +1377,7 @@ def execute(project, op):
             layer = project.layer()
         else:
             require(layer["type"] == "text", "rich-text needs a text layer", field="target")
+            refuse_bent(layer, "rich-text")
             for key in ("size", "color"):
                 if key in op:
                     layer[key] = op[key]
@@ -1425,6 +1436,7 @@ def execute(project, op):
         note(project, f"text-style on {layer['name']!r} had no match, start/end or paragraphs, so it set the layer's "
                       f"{', '.join(whole)} as text-set does; give a range to style part of the text")
         return
+    refuse_bent(layer, "text-style")
     if not layer.get("rich") or plain(layer["rich"]) != layer["text"]:
         previous = layer.get("rich") or {}
         # The plain engine's box (its top at the ink) and line pitch, so styling the text does not move it.
