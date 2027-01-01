@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.41.0
+
+The MCP server runs on the current MCP Python SDK, and HTTP clients can send large assets and pause without losing their place.
 
 ### Changed
 

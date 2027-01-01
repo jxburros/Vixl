@@ -4,7 +4,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "vixl-engine==0.39.1",
+        "vixl-engine==0.40.0",
         "vixl",
         "mcp",
         "--workspace",
