@@ -89,6 +89,30 @@ def location(*, platform=None, home=None, environ=None):
     return Path(environ.get("XDG_DATA_HOME") or home / ".local" / "share") / "applications" / "vixl.desktop"
 
 
+def link_arguments(link):
+    """The command-line arguments in the bytes of a Windows shortcut ("" without any), or None when it is not one.
+
+    The format (MS-SHLLINK): a 76-byte header with the flags at 20, an optional item list and link info, then the
+    strings the flags name, in order: description, relative path, working folder, arguments."""
+    if len(link) < 76 or link[:4] != b"\x4c\0\0\0":
+        return None
+    flags = int.from_bytes(link[20:24], "little")
+    at = 76
+    if flags & 0x01:
+        at += 2 + int.from_bytes(link[at:at + 2], "little")
+    if flags & 0x02:
+        at += int.from_bytes(link[at:at + 4], "little")
+    width, encoding = (2, "utf-16-le") if flags & 0x80 else (1, "latin-1")
+    for flag in (0x04, 0x08, 0x10, 0x20):
+        if flags & flag:
+            size = width * int.from_bytes(link[at:at + 2], "little")
+            text = link[at + 2:at + 2 + size]
+            at += 2 + size
+            if flag == 0x20:
+                return text.decode(encoding, "replace").strip()
+    return ""
+
+
 def outdated(*, platform=None, frozen=None, environ=None):
     """Whether the Windows installer's Start menu entry runs Vixl without ``start``, as installers before 0.38 made it."""
     platform = sys.platform if platform is None else platform
@@ -100,10 +124,7 @@ def outdated(*, platform=None, frozen=None, environ=None):
         link = location(platform=platform, environ=environ).read_bytes()
     except OSError:
         return False
-    # The shell link header: its size (4 bytes), a class id (16), then the flags; bit 5 says there are arguments.
-    if len(link) < 76 or link[:4] != b"\x4c\0\0\0" or int.from_bytes(link[20:24], "little") & 0x20:
-        return False
-    return any("vixl.exe".encode(name) in link.lower() for name in ("ascii", "utf-16-le"))
+    return link_arguments(link) == "" and any("vixl.exe".encode(name) in link.lower() for name in ("ascii", "utf-16-le"))
 
 
 def install(*, platform=None, home=None, environ=None, command=None, run=None):

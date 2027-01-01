@@ -101,6 +101,46 @@ try {
         }
         if (-not $Healthy) { throw 'The host task did not answer /host/health' }
     }
+    # Installers before 0.38 made a Start menu entry without arguments, and updates do not replace it: clicking it
+    # must open the launcher page, not only the prompt, and leave an entry that runs "vixl start".
+    $Link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Vixl.lnk'
+    $Shell = New-Object -ComObject WScript.Shell
+    if ($Shell.CreateShortcut($Link).Arguments -ne 'start') { throw 'The Start menu entry does not run vixl start' }
+    Remove-Item -Force $Link
+    $Entry = $Shell.CreateShortcut($Link)
+    $Entry.TargetPath = "$Install\bin\vixl.exe"
+    $Entry.WorkingDirectory = [Environment]::GetFolderPath('MyDocuments')
+    $Entry.Arguments = ''
+    $Entry.Save()
+    $env:VIXL_LAUNCHER_DIR = Join-Path $env:RUNNER_TEMP 'vixl-launcher-state'
+    try {
+        $Record = Join-Path $env:VIXL_LAUNCHER_DIR 'launcher.json'
+        Start-Process -FilePath $Link
+        foreach ($Attempt in 1..90) {
+            if (Test-Path $Record) { break }
+            Start-Sleep -Seconds 1
+        }
+        if (-not (Test-Path $Record)) { throw 'Clicking an old Start menu entry did not open the launcher' }
+        $Running = Get-Content -Raw $Record | ConvertFrom-Json
+        $Base = "http://127.0.0.1:$($Running.port)"
+        $Headers = @{ 'X-Vixl-Key' = $Running.key }
+        try {
+            $Page = Invoke-WebRequest -Uri "$Base/" -TimeoutSec 30
+            if ($Page.StatusCode -ne 200 -or $Page.Content -notmatch 'Open a workspace') { throw 'The launcher page did not load' }
+            $State = Invoke-RestMethod -Uri "$Base/api/state" -Headers $Headers -TimeoutSec 30
+            if ($State.version -ne $Version) { throw "The launcher answered as version $($State.version)" }
+            if ($Shell.CreateShortcut($Link).Arguments -ne 'start') { throw 'The old Start menu entry was not mended' }
+        } finally {
+            Invoke-RestMethod -Uri "$Base/api/quit" -Method Post -Headers $Headers -ContentType 'application/json' -Body '{}' -TimeoutSec 30 | Out-Null
+        }
+        # The runtime's files stay in use until it has ended, and the next steps replace and remove them.
+        foreach ($Attempt in 1..30) {
+            if (-not (Get-Process -Name 'vixl-engine' -ErrorAction SilentlyContinue)) { break }
+            Start-Sleep -Seconds 1
+        }
+    } finally {
+        Remove-Item Env:VIXL_LAUNCHER_DIR
+    }
     vixl updates off
     if ($LASTEXITCODE -ne 0) { throw 'Update preferences failed' }
     $Status = (vixl updates status --json | ConvertFrom-Json)

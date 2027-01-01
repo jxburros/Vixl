@@ -803,9 +803,15 @@ def test_windows_shortcut_passes_paths_outside_the_script(tmp_path):
                          command=["vixl.exe"], run=lambda argv, **kw: done(1))
 
 
-def shell_link(target, *, arguments=False, encoding="utf-16-le"):
-    flags = 0x80 | (0x20 if arguments else 0)
-    return b"\x4c\0\0\0" + bytes(16) + flags.to_bytes(4, "little") + bytes(52) + target.encode(encoding)
+def shell_link(target, *, arguments=None, encoding="utf-16-le"):
+    """A Windows shortcut with an item list, link info, a working folder and, unless None, arguments."""
+    wide = encoding == "utf-16-le"
+    flags = 0x01 | 0x02 | 0x10 | (0x80 if wide else 0) | (0 if arguments is None else 0x20)
+    info = target.encode("ascii")
+    strings = ["C:\\Users\\you\\Documents", *([] if arguments is None else [arguments])]
+    return (b"\x4c\0\0\0" + bytes(16) + flags.to_bytes(4, "little") + bytes(52)
+            + (6).to_bytes(2, "little") + bytes(6) + (4 + len(info)).to_bytes(4, "little") + info
+            + b"".join(len(text).to_bytes(2, "little") + text.encode(encoding) for text in strings))
 
 
 def start_menu(tmp_path, content):
@@ -822,12 +828,38 @@ def test_only_the_start_menu_entry_of_an_early_installer_is_outdated(tmp_path):
     assert not outdated()  # No entry
     target = "C:\\Users\\you\\AppData\\Local\\Programs\\Vixl\\bin\\vixl.exe"
     for encoding in ("utf-16-le", "ascii"):
-        start_menu(tmp_path, shell_link(target, encoding=encoding))
-        assert outdated()
+        for arguments in (None, ""):  # Windows may keep "no arguments" as an empty string.
+            start_menu(tmp_path, shell_link(target, arguments=arguments, encoding=encoding))
+            assert outdated()
+        start_menu(tmp_path, shell_link(target, arguments="start", encoding=encoding))
+        assert not outdated()
     assert not outdated(frozen=False) and not outdated(platform="linux") and not outdated(environ={})
-    for other in (shell_link(target, arguments=True), shell_link("C:\\Tools\\other.exe"), b"vixl.exe", b""):
+    for other in (shell_link("C:\\Tools\\other.exe"), b"vixl.exe", b""):
         start_menu(tmp_path, other)
         assert not outdated()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="makes real Windows shortcuts")
+@pytest.mark.parametrize("arguments", [None, ""])
+def test_a_real_start_menu_entry_without_arguments_is_mended(tmp_path, arguments):
+    import subprocess
+
+    target = tmp_path / "bin" / "vixl.exe"
+    target.parent.mkdir()
+    target.write_bytes(b"")
+    environ = {**os.environ, "APPDATA": str(tmp_path)}
+    link = shortcut.location(environ=environ)
+    link.parent.mkdir(parents=True)
+    script = ("$link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK); "
+              "$link.TargetPath = $env:TARGET; $link.WorkingDirectory = $env:TEMP; "
+              + ("" if arguments is None else "$link.Arguments = ''; ") + "$link.Save()")
+    subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], check=True,
+                   env={**environ, "LINK": str(link), "TARGET": str(target)})
+    assert shortcut.link_arguments(link.read_bytes()) == ""
+    assert shortcut.outdated(frozen=True, environ=environ)
+    shortcut.install(environ=environ, command=[str(target)])
+    assert shortcut.link_arguments(link.read_bytes()) == "start"
+    assert not shortcut.outdated(frozen=True, environ=environ)
 
 
 def test_vixl_without_a_command_mends_an_old_start_menu_entry_and_opens_the_page(tmp_path, monkeypatch):

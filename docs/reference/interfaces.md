@@ -162,7 +162,7 @@ No terminal is needed once there is something to click:
 
 | Install | How to open the launcher |
 | --- | --- |
-| Windows installer | **Vixl** in the Start menu. It runs in a minimized console window; closing that window stops the workspace. If a window with a `vixl >` prompt opens instead, the entry comes from an installer older than 0.38: updates did not change it. From the next release Vixl mends it on that click and opens the page; until then type `start` there, or run the newest installer. |
+| Windows installer | **Vixl** in the Start menu. It runs in a minimized console window; closing that window stops the workspace. If a window with a `vixl >` prompt opens instead, the entry comes from an installer older than 0.38: updates did not change it. Since 0.39.1 Vixl mends it on that click and opens the page; before that, type `start` there or run the newest installer. |
 | pip, pipx or uv, on any system | Run `vixl start --shortcut` once. It adds Vixl to the applications menu (Linux, `~/.local/share/applications/vixl.desktop`), to `~/Applications/Vixl.app` (macOS) or to the Start menu (Windows). |
 
 The launcher refuses the home folder and a whole drive as a workspace: choose or create a folder inside. It keeps
