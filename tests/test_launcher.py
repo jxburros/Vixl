@@ -803,6 +803,58 @@ def test_windows_shortcut_passes_paths_outside_the_script(tmp_path):
                          command=["vixl.exe"], run=lambda argv, **kw: done(1))
 
 
+def shell_link(target, *, arguments=False, encoding="utf-16-le"):
+    flags = 0x80 | (0x20 if arguments else 0)
+    return b"\x4c\0\0\0" + bytes(16) + flags.to_bytes(4, "little") + bytes(52) + target.encode(encoding)
+
+
+def start_menu(tmp_path, content):
+    link = shortcut.location(platform="win32", environ={"APPDATA": str(tmp_path)})
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.write_bytes(content)
+    return link
+
+
+def test_only_the_start_menu_entry_of_an_early_installer_is_outdated(tmp_path):
+    def outdated(**where):
+        return shortcut.outdated(**{"platform": "win32", "frozen": True, "environ": {"APPDATA": str(tmp_path)}, **where})
+
+    assert not outdated()  # No entry
+    target = "C:\\Users\\you\\AppData\\Local\\Programs\\Vixl\\bin\\vixl.exe"
+    for encoding in ("utf-16-le", "ascii"):
+        start_menu(tmp_path, shell_link(target, encoding=encoding))
+        assert outdated()
+    assert not outdated(frozen=False) and not outdated(platform="linux") and not outdated(environ={})
+    for other in (shell_link(target, arguments=True), shell_link("C:\\Tools\\other.exe"), b"vixl.exe", b""):
+        start_menu(tmp_path, other)
+        assert not outdated()
+
+
+def test_vixl_without_a_command_mends_an_old_start_menu_entry_and_opens_the_page(tmp_path, monkeypatch):
+    """Updates replace the runtime but not the entry, so clicking Vixl opened a command prompt and no page."""
+    from vixl import cli
+
+    opened, prompts, mended = [], [], []
+    old = [True]
+    monkeypatch.setenv("VIXL_LAUNCHER_DIR", str(tmp_path / "state"))
+    monkeypatch.setattr(shortcut, "outdated", lambda: old[0])
+    monkeypatch.setattr(shortcut, "install", lambda: (mended.append(True), old.clear(), old.append(False)))
+    monkeypatch.setattr(server, "serve", lambda launcher, **options: opened.append(options["browser"]))
+    monkeypatch.setattr(cli, "shell", lambda options: prompts.append(True))
+    assert cli.main([]) == 0
+    assert (opened, mended, prompts) == ([True], [True], [])
+    assert cli.main([]) == 0  # Once mended, ``vixl`` alone is the prompt again.
+    assert (opened, mended, prompts) == ([True], [True], [True])
+
+    def refuse():
+        raise VixlError("unsupported", "no")
+
+    old[0] = True
+    monkeypatch.setattr(shortcut, "install", refuse)
+    assert cli.main([]) == 0
+    assert len(opened) == 1 and len(prompts) == 2
+
+
 def test_self_command_prefers_the_stable_installed_launcher(tmp_path):
     (tmp_path / "bin").mkdir()
     (tmp_path / "bin" / "vixl.exe").write_text("")

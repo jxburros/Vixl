@@ -89,6 +89,23 @@ def location(*, platform=None, home=None, environ=None):
     return Path(environ.get("XDG_DATA_HOME") or home / ".local" / "share") / "applications" / "vixl.desktop"
 
 
+def outdated(*, platform=None, frozen=None, environ=None):
+    """Whether the Windows installer's Start menu entry runs Vixl without ``start``, as installers before 0.38 made it."""
+    platform = sys.platform if platform is None else platform
+    frozen = getattr(sys, "frozen", False) if frozen is None else frozen
+    environ = os.environ if environ is None else environ
+    if platform != "win32" or not frozen or not environ.get("APPDATA"):
+        return False
+    try:
+        link = location(platform=platform, environ=environ).read_bytes()
+    except OSError:
+        return False
+    # The shell link header: its size (4 bytes), a class id (16), then the flags; bit 5 says there are arguments.
+    if len(link) < 76 or link[:4] != b"\x4c\0\0\0" or int.from_bytes(link[20:24], "little") & 0x20:
+        return False
+    return any("vixl.exe".encode(name) in link.lower() for name in ("ascii", "utf-16-le"))
+
+
 def install(*, platform=None, home=None, environ=None, command=None, run=None):
     """Write (or refresh) the shortcut for this platform and report where it is."""
     from ...errors import require

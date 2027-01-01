@@ -9,5 +9,5 @@ PLUGIN = {
                "--shortcut adds a clickable launcher.",
     "kind": "interface",
     "modules": ["agents", "commands", "documents", "picker", "server", "shortcut", "upkeep"],
-    "hooks": {"cli-command": ["commands:command"]},
+    "hooks": {"cli-command": ["commands:command"], "cli-open": ["commands:opened"]},
 }

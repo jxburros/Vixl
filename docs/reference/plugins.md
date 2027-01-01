@@ -117,6 +117,7 @@ then fetches it once and the render path finds it in the pack directory.
 | `spell` | `fn(project, texts) -> {lang, available, message?, words} or None` | The `text` suite rule's `spelling: true`: unknown words in `{layer id: drawn text}` with suggestions |
 | `check-variants` | `fn(project, request) -> report or None` | `vixl check --locales` and the workflow `check` field `locales`; return None when the request names none of your variant axes |
 | `cli-command` | `fn(cmd, args, options, limits) -> result or None` | For every top-level CLI command (`vixl CMD …`) before the core's own; return None for commands that are not yours |
+| `cli-open` | `fn(options, limits) -> result or None` | When `vixl` runs without a command, before the interactive prompt; return None to let the prompt open |
 | `production-report` | `fn(project, spec, report)` | When a campaign run (`production.run`) has its results, before `production.json` is final |
 | `job-kind` | `fn(kind) -> {validate, run} or None`, kinds in `fn.KINDS` | When a durable job is submitted or run; return None for kinds that are not yours |
 | `job-complete` | `fn(event) -> delivery record or None` | Once when a durable job, `check-all` or a pipeline run ends (`vixl.jobs.completion_event` shape) |
@@ -174,7 +175,7 @@ A plugin that declares `requires: ["workspace_qa"]` can call these (see their mo
 | `spelling` (Spelling) | checks | An optional spelling check of drawn text with suggestions; English is bundled, other languages are content packs. | hooks: check, spell |
 | `lottie` (Lottie animation) | workflows | Export vector animations with native easing and time-remapped linked instances as Lottie JSON, dotLottie and strict Telegram TGS. | hooks: timeline-export-format |
 | `object_detect` (Object detection) | workflows | object-detect: propose groupings and kinds for undeclared objects from recipes, names and touching ink; a dry run unless apply is set, and offline unless a provider is named. | `object-detect` |
-| `launcher` (Workspace launcher) | interface | vixl start: a local page that opens a workspace with the system folder dialog, runs its MCP server, previews its designs, sets up agent apps on this machine and handles updates and downloads; --shortcut adds a clickable launcher. | hooks: cli-command |
+| `launcher` (Workspace launcher) | interface | vixl start: a local page that opens a workspace with the system folder dialog, runs its MCP server, previews its designs, sets up agent apps on this machine and handles updates and downloads; --shortcut adds a clickable launcher. | hooks: cli-command, cli-open |
 
 ## Not separable yet
 

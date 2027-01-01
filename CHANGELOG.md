@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- **Vixl in the Start menu opens the page after an update from 0.37 or older.** Those installers made an entry that runs
+  `vixl` alone, and updates replace the runtime but not the entry, so it opened a window with a `vixl >` prompt and no
+  page. Vixl now mends the entry the first time it is clicked and opens the page. Covered by unit tests only; it has not
+  been run on Windows yet. The prompt also names `start`. Plugins can answer `vixl` without a command (`cli-open` hook).
 - **The launcher opens when a recent workspace cannot be reached.** One remembered folder that may not be read made the
   page say "Vixl is not running" at every launch (Python 3.11 to 3.13, which includes the Windows installer), and one on
   a disconnected network drive left it blank for as long as the drive took to answer. Such a folder is now left out of

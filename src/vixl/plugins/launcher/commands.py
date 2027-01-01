@@ -1,4 +1,5 @@
-"""``vixl start`` through the ``cli-command`` hook: the launcher page, or ``--shortcut`` to make it clickable."""
+"""``vixl start`` through the ``cli-command`` hook: the launcher page, or ``--shortcut`` to make it clickable.
+``opened`` (the ``cli-open`` hook) mends the Start menu entry of an early Windows installer."""
 
 
 def command(cmd, args, options, limits):
@@ -40,3 +41,22 @@ def command(cmd, args, options, limits):
         launcher.check(workspace)  # Refuse a missing or too-broad folder before anything listens.
     serve(launcher, workspace=workspace, browser=a.browser)
     return {"launcher": "stopped"}
+
+
+def opened(options, limits):
+    """Vixl run without a command. Installers before 0.38 made a Start menu entry that does this, and updates replace
+    the runtime but not that entry, so clicking Vixl opened a command prompt and no page. Mend the entry and open the
+    page this once; from then on ``vixl`` alone is only ever typed, and answers with the prompt."""
+    import sys
+
+    from ...errors import VixlError
+    from .shortcut import install, outdated
+
+    if not outdated():
+        return None
+    try:
+        install()
+    except (VixlError, OSError):
+        return None  # The prompt names ``start``, which opens the page.
+    print("Opening the Vixl page. To get the prompt instead, run vixl again in a terminal.", file=sys.stderr)
+    return command("start", [], options, limits)
