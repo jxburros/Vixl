@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 import vixl
+from mcp_client import call_tool, input_schema
 from vixl import Project, VixlError
 from vixl.interfaces import mcp_server
 from vixl.richtext import layout
@@ -162,9 +163,9 @@ def test_mcp_explains_the_split_in_the_tool_description_and_schema_lookup(tmp_pa
 
     async def run():
         tools = {t.name: t for t in await server.list_tools()}
-        result = await server.call_tool("vixl_reference", {"topic": "operations", "name": ["text-set", "text-style"]})
+        result = await call_tool(server, "vixl_reference", {"topic": "operations", "name": ["text-set", "text-style"]})
         content = result[0] if isinstance(result, tuple) else result
-        guide = await server.call_tool("vixl_reference", {"topic": "batches"})
+        guide = await call_tool(server, "vixl_reference", {"topic": "batches"})
         guide = guide[0] if isinstance(guide, tuple) else guide
         return tools, "".join(getattr(item, "text", "") for item in content), json.loads(guide[0].text)["text"]
 
@@ -172,7 +173,7 @@ def test_mcp_explains_the_split_in_the_tool_description_and_schema_lookup(tmp_pa
     assert "text-set changes a whole text layer" in batches
     schemas = json.loads(text)
     assert "text-style" in schemas["text-set"]["description"] and "text-set" in schemas["text-style"]["description"]
-    inline = json.dumps(tools["vixl_apply"].inputSchema)
+    inline = json.dumps(input_schema(tools["vixl_apply"]))
     assert "Change a whole text layer" not in inline  # prose stays out of tools/list; vixl_reference has it
 
 

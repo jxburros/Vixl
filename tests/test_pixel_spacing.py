@@ -6,6 +6,7 @@ import json
 import jsonschema
 from PIL import Image
 import pytest
+from mcp_client import ToolError, call_tool, input_schema
 
 from vixl import Project
 from vixl.errors import VixlError
@@ -251,7 +252,7 @@ def test_mcp_and_rest_pixel_animation_and_spacing(tmp_path):
     async def run():
         server = mcp_server(tmp_path / "sprite.vixl")
         tools = {t.name: t for t in await server.list_tools()}
-        schema = tools["vixl_apply"].inputSchema
+        schema = input_schema(tools["vixl_apply"])
         jsonschema.validate(
             {
                 "operations": [
@@ -261,19 +262,18 @@ def test_mcp_and_rest_pixel_animation_and_spacing(tmp_path):
             },
             schema,
         )
-        assert {"spacing", "pixels"} <= set(tools["vixl_check"].inputSchema["properties"]["action"]["enum"])
-        assert {"animation", "animation-inspect"} <= set(tools["vixl_render"].inputSchema["properties"]["action"]["enum"])
-        assert "animation" in tools["vixl_export"].inputSchema["properties"]["kind"]["enum"]
-        await server.call_tool(
+        assert {"spacing", "pixels"} <= set(input_schema(tools["vixl_check"])["properties"]["action"]["enum"])
+        assert {"animation", "animation-inspect"} <= set(input_schema(tools["vixl_render"])["properties"]["action"]["enum"])
+        assert "animation" in input_schema(tools["vixl_export"])["properties"]["kind"]["enum"]
+        await call_tool(server,
             "vixl_apply", {"operations": [{"type": "frame-save", "name": "idle"}]}
         )
-        assert await server.call_tool("vixl_check", {"action": "pixels", "target": "sprite"})
-        assert await server.call_tool("vixl_render", {"action": "animation", "name": "idle"})
-        await server.call_tool("vixl_export", {"kind": "animation", "path": "sprite.gif"})
-        from mcp.server.fastmcp.exceptions import ToolError
+        assert await call_tool(server, "vixl_check", {"action": "pixels", "target": "sprite"})
+        assert await call_tool(server, "vixl_render", {"action": "animation", "name": "idle"})
+        await call_tool(server, "vixl_export", {"kind": "animation", "path": "sprite.gif"})
 
         with pytest.raises(ToolError, match="outside the workspace"):
-            await server.call_tool("vixl_export", {"kind": "animation", "path": "../outside.gif"})
+            await call_tool(server, "vixl_export", {"kind": "animation", "path": "../outside.gif"})
 
     asyncio.run(run())
     assert (tmp_path / "sprite.gif").exists()

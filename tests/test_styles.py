@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 import vixl
+from mcp_client import call_tool
 from vixl import Project, VixlError
 from vixl.fonts import import_font
 from vixl import styles, typefaces
@@ -417,7 +418,7 @@ def test_apply_stores_the_brief_and_palette_as_ordinary_operations(fonts):
 
 def call(server, tool, **arguments):
     async def run():
-        result = await server.call_tool(tool, arguments)
+        result = await call_tool(server, tool, arguments)
         content = result[0] if isinstance(result, tuple) else result
         return json.loads(content[0].text)
 

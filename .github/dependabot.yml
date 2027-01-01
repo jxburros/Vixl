@@ -8,10 +8,6 @@ updates:
     groups:
       python:
         patterns: ["*"]
-    ignore:
-      # The 2.x SDK replaces the FastMCP API that src/vixl/sdk_compat.py is built on. Remove this when Vixl is ported.
-      - dependency-name: mcp
-        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

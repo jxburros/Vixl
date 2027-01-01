@@ -5,7 +5,7 @@ import asyncio
 import json
 
 import pytest
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp_client import ToolError, call_tool
 
 from vixl.interfaces import Session
 from vixl.mcp_tools import build_server
@@ -13,7 +13,7 @@ from vixl.mcp_tools import build_server
 
 def call_error(server, name, **arguments):
     with pytest.raises(ToolError) as raised:
-        asyncio.run(server.call_tool(name, arguments))
+        asyncio.run(call_tool(server, name, arguments))
     return str(raised.value)
 
 
@@ -37,7 +37,7 @@ def test_misspelled_tool_suggests_close_names_and_old_names_are_simply_unknown(t
 
 def test_unknown_option_lists_the_action_schema(tmp_path):
     server = build_server(Session(workspace=tmp_path))
-    asyncio.run(server.call_tool("vixl_document", {"action": "create", "path": "a.vixl", "width": 20, "height": 20}))
+    asyncio.run(call_tool(server, "vixl_document", {"action": "create", "path": "a.vixl", "width": 20, "height": 20}))
     error = payload(call_error(server, "vixl_render", max_widht=10))
     assert error["error"] == "invalid_arguments" and "max_width" in error["suggestions"]
     assert "max_width" in error["schema"]["properties"]
@@ -49,7 +49,7 @@ def test_unknown_option_lists_the_action_schema(tmp_path):
 
 def test_unadvertised_arguments_fold_into_options(tmp_path):
     server = build_server(Session(workspace=tmp_path))
-    asyncio.run(server.call_tool("vixl_document", {"action": "create", "path": "a.vixl", "width": 40, "height": 20}))
+    asyncio.run(call_tool(server, "vixl_document", {"action": "create", "path": "a.vixl", "width": 40, "height": 20}))
 
     def size(arguments):
         from io import BytesIO
@@ -57,7 +57,7 @@ def test_unadvertised_arguments_fold_into_options(tmp_path):
         from PIL import Image
         import base64
 
-        content = asyncio.run(server.call_tool("vixl_render", arguments))
+        content = asyncio.run(call_tool(server, "vixl_render", arguments))
         content = content[0] if isinstance(content, tuple) else content
         return Image.open(BytesIO(base64.b64decode(content[0].data))).size
 
@@ -66,7 +66,7 @@ def test_unadvertised_arguments_fold_into_options(tmp_path):
 
 def test_mcp_missing_import_reports_relative_path(tmp_path):  # #676
     server = build_server(Session(workspace=tmp_path))
-    asyncio.run(server.call_tool("vixl_document", {"action": "create", "path": "a.vixl", "width": 20, "height": 20}))
+    asyncio.run(call_tool(server, "vixl_document", {"action": "create", "path": "a.vixl", "width": 20, "height": 20}))
     message = call_error(server, "vixl_apply", operations=[{"type": "import-image", "path": "art/missing.png"}])
     error = payload(message)
     assert error["error"] == "not_found" and "art/missing.png" in error["message"]

@@ -4,6 +4,7 @@ import asyncio
 import json
 
 import pytest
+from mcp_client import call_tool
 
 from vixl.project import Project
 from vixl.render import EFFECTS
@@ -162,7 +163,7 @@ def test_operation_schema_tool_serves_summaries_and_examples_but_tools_list_stay
     assert '"examples": [' not in served
 
     async def call(tool, **arguments):
-        result = await server.call_tool(tool, arguments)
+        result = await call_tool(server, tool, arguments)
         content = result[0] if isinstance(result, tuple) else result
         return json.loads(content[0].text)
 

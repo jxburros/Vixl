@@ -5,6 +5,7 @@ import io
 import numpy as np
 from PIL import Image
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.errors import VixlError
@@ -139,7 +140,7 @@ def test_mcp_apply_deletes_swatches_and_reports_users(tmp_path):
 
     def call(tool, **arguments):
         async def run():
-            result = await server.call_tool(tool, arguments)
+            result = await call_tool(server, tool, arguments)
             content = result[0] if isinstance(result, tuple) else result
             return json.loads(content[0].text)
 

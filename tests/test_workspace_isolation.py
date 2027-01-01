@@ -164,6 +164,49 @@ def test_a_second_worker_process_leaves_the_queue_to_the_first(tmp_path):
     assert not (queue.directory / ".worker.pid").exists()
 
 
+def test_a_job_record_stays_readable_and_writable_while_windows_denies_access(tmp_path, monkeypatch):
+    # Windows answers "access denied" when a record is read in the instant the worker replaces it, and the reverse.
+    from types import SimpleNamespace
+
+    from vixl import fileio, production
+
+    record = tmp_path / "job.json"
+    production.write_json(record, {"n": 1})
+    monkeypatch.setattr(fileio, "os", SimpleNamespace(**{**vars(os), "name": "nt"}))
+    read, replace, denied = production.read_bounded, os.replace, []
+
+    def flaky(action):
+        def call(*args, **kwargs):
+            if len(denied) % 3 < 2:
+                denied.append(1)
+                raise PermissionError(13, "Permission denied")
+            denied.append(0)
+            return action(*args, **kwargs)
+        return call
+
+    monkeypatch.setattr(production, "read_bounded", flaky(read))
+    assert production.read_json(record) == {"n": 1}
+    monkeypatch.setattr(os, "replace", flaky(replace))
+    production.write_json(record, {"n": 2})
+    assert production.read_json(record) == {"n": 2} and len(denied) == 9
+
+    def refused(*args):
+        denied.append(1)
+        raise PermissionError(13, "Permission denied")
+
+    denied.clear()
+    monkeypatch.setattr(production, "read_bounded", refused)
+    with pytest.raises(VixlError):  # A lasting denial is still an error.
+        production.read_json(record)
+    assert len(denied) == 10
+    denied.clear()
+    monkeypatch.setattr(fileio, "os", os)
+    if os.name != "nt":
+        with pytest.raises(VixlError):
+            production.read_json(record)
+        assert len(denied) == 1
+
+
 def test_start_launches_one_real_worker_that_drains_the_queue(tmp_path, monkeypatch):
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join(sys.path))
     source(tmp_path)

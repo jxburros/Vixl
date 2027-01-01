@@ -460,7 +460,7 @@ def test_font_size_assertions_use_linked_styles():
     assert warnings == {"title font size >= 24": True, "small font size >= 24": False}
 
 
-def test_roll_preview_matches_apply(tmp_path, monkeypatch):
+def test_roll_preview_matches_apply(tmp_path, monkeypatch, stub_fonts):
     from vixl.cli import dispatch
 
     monkeypatch.chdir(tmp_path)

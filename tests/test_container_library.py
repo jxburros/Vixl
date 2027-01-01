@@ -4,6 +4,7 @@ from copy import deepcopy
 
 from PIL import Image
 import pytest
+from mcp_client import call_tool
 
 from vixl.assets import add_image, decode
 from vixl.containers import measure
@@ -462,7 +463,7 @@ def test_mcp_reference_reads_containers_and_templates_with_their_slots(tmp_path)
 
     def call(**arguments):
         async def run():
-            result = await server.call_tool("vixl_reference", arguments)
+            result = await call_tool(server, "vixl_reference", arguments)
             content = result[0] if isinstance(result, tuple) else result
             return json.loads("".join(getattr(item, "text", "") for item in content))
 

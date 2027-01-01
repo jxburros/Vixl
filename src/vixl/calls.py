@@ -22,10 +22,11 @@ CALL_CONTEXT_MAX = 4096
 
 
 class CallState:
-    """One tool call. ``client`` identifies the MCP session making it (None outside MCP)."""
+    """One tool call. ``client`` identifies the MCP connection making it (None outside MCP); ``lasting`` is false
+    when that connection ends with the call (stateless MCP over HTTP), so nothing can be remembered for it."""
 
-    def __init__(self, client=None, report=None):
-        self.client = client
+    def __init__(self, client=None, report=None, lasting=True):
+        self.client, self.lasting = client, lasting
         self.report = report
         self.document = None
         self.unknown = UNKNOWN.get()
@@ -36,6 +37,12 @@ class CallState:
 def current_client():
     state = CALL.get()
     return state.client if state is not None else None
+
+
+def client_lasts():
+    """Whether the calling client can come back: false for a stateless MCP request."""
+    state = CALL.get()
+    return state is None or state.lasting
 
 
 def note_document(path):

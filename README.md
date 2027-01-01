@@ -16,7 +16,7 @@ It runs through MCP, CLI, Python or REST, so there is no canvas to open. People 
 interfaces; the product is built for the agent at the keyboard.
 
 Pre-1.0 and in Beta: breaking changes are allowed and noted in the [changelog](CHANGELOG.md#0270).
-Source version: **0.40.0** (release pending). Run `vixl --version` to check your runtime; record the Git commit when using a
+Source version: **0.41.0** (release pending). Run `vixl --version` to check your runtime; record the Git commit when using a
 source checkout.
 
 **Who can use Vixl for free.** Individuals, and companies that have fewer than 100 people working for them
@@ -67,7 +67,7 @@ Change the headline next week and nothing is redrawn.
 For a pinned release with uv (the newest version on PyPI, which cannot be replaced once published; the source above may be ahead of it):
 
 ```bash
-uvx --from vixl-engine==0.39.1 vixl mcp --workspace .
+uvx --from vixl-engine==0.40.0 vixl mcp --workspace .
 ```
 
 The workspace must exist. The server offers seven tools (`vixl_document`, `vixl_apply`, `vixl_check`,
@@ -111,7 +111,7 @@ Cursor (`.cursor/mcp.json`):
   "mcpServers": {
     "vixl": {
       "command": "uvx",
-      "args": ["--from", "vixl-engine==0.39.1", "vixl", "mcp", "--workspace", "${workspaceFolder}"]
+      "args": ["--from", "vixl-engine==0.40.0", "vixl", "mcp", "--workspace", "${workspaceFolder}"]
     }
   }
 }
@@ -125,7 +125,7 @@ VS Code (`.vscode/mcp.json`):
     "vixl": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "vixl-engine==0.39.1", "vixl", "mcp", "--workspace", "${workspaceFolder}"]
+      "args": ["--from", "vixl-engine==0.40.0", "vixl", "mcp", "--workspace", "${workspaceFolder}"]
     }
   }
 }
@@ -136,7 +136,7 @@ Codex (`~/.codex/config.toml`; the server works in the folder Codex is started i
 ```toml
 [mcp_servers.vixl]
 command = "uvx"
-args = ["--from", "vixl-engine==0.39.1", "vixl", "mcp", "--workspace", "."]
+args = ["--from", "vixl-engine==0.40.0", "vixl", "mcp", "--workspace", "."]
 ```
 
 The workspace folder must exist. Restart the client after changing its configuration, then ask the agent to call

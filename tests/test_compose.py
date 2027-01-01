@@ -5,6 +5,7 @@ import sys
 
 from PIL import Image
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.compose import compose, run
@@ -144,7 +145,7 @@ def test_compose_through_mcp_cli_rest_and_python(tmp_path):
     from vixl.mcp_tools import build_server
 
     server = build_server(Session(workspace=tmp_path))
-    answer = asyncio.run(server.call_tool("vixl_apply", {"create": {"path": "m.vixl", "width": 120, "height": 80},
+    answer = asyncio.run(call_tool(server, "vixl_apply", {"create": {"path": "m.vixl", "width": 120, "height": 80},
                                                          "operations": [{"type": "solid", "color": "navy"}],
                                                          "exports": ["m.png"], "preview": True}))
     blocks = answer[0] if isinstance(answer, tuple) else answer
@@ -211,7 +212,7 @@ def test_mcp_create_takes_suites_beside_and_inside_create(tmp_path):
     server = build_server(Session(workspace=tmp_path))
 
     def call(arguments):
-        answer = asyncio.run(server.call_tool("vixl_apply", arguments))
+        answer = asyncio.run(call_tool(server, "vixl_apply", arguments))
         blocks = answer[0] if isinstance(answer, tuple) else answer
         return json.loads(blocks[0].text)
 

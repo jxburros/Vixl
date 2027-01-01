@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.41.0
+
+The MCP server runs on the current MCP Python SDK, and HTTP clients can send large assets and pause without losing their place.
+
+### Changed
+
+- **The MCP server runs on the MCP Python SDK 2.x as well as 1.x** (`mcp>=1.21.1,<3`, #847). A new install gets 2.x; an
+  environment that holds `mcp<2` for another package keeps working. Tools, schemas, results and errors are the same
+  with both. With 2.x the server also answers clients of MCP protocol 2026-07-28. Over HTTP that protocol is
+  stateless: such a client passes `document=` on every call and is refused, with the open documents named, otherwise.
+
+### Fixed
+
+- **`vixl mcp --http` accepts request bodies up to its documented limit.** Recent MCP SDK releases refuse bodies over
+  4 MiB, so a larger inline asset failed although Vixl allows about 86 MiB (`VIXL_MCP_MAX_BODY_BYTES`).
+- **An HTTP session survives a pause.** Recent MCP SDK releases close a session after 30 idle minutes, which lost the
+  client's active document and dry-run proposals. Vixl now keeps an idle session for 24 hours.
+- **Job status is readable on Windows while the worker saves it.** Asking for a job's status in the instant its record
+  was replaced failed with "Cannot read production JSON", and a worker could fail to save a record being read.
+
 ## 0.40.0
 
 Letter spacing works on text along a path and on warped text, and the dependencies move to their current major versions.

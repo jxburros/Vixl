@@ -11,6 +11,7 @@ import httpx
 from PIL import Image
 import pytest
 from fastapi.testclient import TestClient
+from mcp_client import call_tool
 
 from vixl import Project, VixlError
 from vixl.plugins.ai.ai import encoded, make_provider, plan
@@ -214,12 +215,12 @@ def test_mcp_resources_templates_font_and_vector_geometry(tmp_path):
     (tmp_path / "font.ttf").write_bytes(font.read_bytes())
 
     async def run():
-        await server.call_tool("vixl_document", {"action": "create", "path": "logo.vixl", "template": "logo"})
-        await server.call_tool("vixl_apply", {"operations": [{"type": "import-font", "path": "font.ttf", "name": "brand"}]})
-        await server.call_tool(
+        await call_tool(server, "vixl_document", {"action": "create", "path": "logo.vixl", "template": "logo"})
+        await call_tool(server, "vixl_apply", {"operations": [{"type": "import-font", "path": "font.ttf", "name": "brand"}]})
+        await call_tool(server,
             "vixl_apply", {"operations": [{"type": "text", "text": "Vixl", "name": "label", "font": "brand", "size": 16}]}
         )
-        await server.call_tool(
+        await call_tool(server,
             "vixl_apply",
             {
                 "operations": [
@@ -234,7 +235,7 @@ def test_mcp_resources_templates_font_and_vector_geometry(tmp_path):
                 ]
             },
         )
-        await server.call_tool("vixl_export", {"path": "logo.svg"})
+        await call_tool(server, "vixl_export", {"path": "logo.svg"})
 
     asyncio.run(run())
     assert ET.fromstring((tmp_path / "logo.svg").read_bytes()).find(".//{*}path") is not None

@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 import resvg_py
 from PIL import Image
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.briefs import guide
@@ -106,7 +107,7 @@ def test_vixl_reference_returns_motifs_for_a_brief(tmp_path):
     from vixl.mcp_tools import build_server
 
     server = build_server(Session(workspace=tmp_path))
-    result = asyncio.run(server.call_tool("vixl_reference", {"topic": "a coffee shop poster"}))
+    result = asyncio.run(call_tool(server, "vixl_reference", {"topic": "a coffee shop poster"}))
     content = result[0] if isinstance(result, tuple) else result
     data = json.loads(content[0].text)
     assert data["motifs"][0]["theme"] == "coffee"

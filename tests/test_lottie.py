@@ -8,6 +8,7 @@ import zipfile
 import jsonschema
 import numpy as np
 import pytest
+from mcp_client import connect, is_error
 
 from vixl import Project
 from vixl.errors import VixlError
@@ -271,20 +272,19 @@ def test_cli_and_rest_export_interchange(tmp_path, capsys):
 
 def test_mcp_infers_dotlottie_and_accepts_json_strict(tmp_path):
     import asyncio
-    from mcp.shared.memory import create_connected_server_and_client_session
     from vixl.interfaces import mcp_server
 
     animated().save(tmp_path / 'motion.vixl')
 
     async def run():
         server = mcp_server(workspace=tmp_path)
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with connect(server) as client:
             for name, kind in [('motion.lottie', None), ('motion.json', 'timeline')]:
                 args = {'path': name, 'document': 'motion.vixl', 'strict': True}
                 if kind:
                     args['kind'] = kind
                 result = await client.call_tool('vixl_export', args)
-                assert not result.isError, result.content[0].text
+                assert not is_error(result), result.content[0].text
                 assert json.loads(result.content[0].text)['fallbacks'] == []
                 assert (tmp_path / name).exists()
 

@@ -73,7 +73,7 @@ review note with an **anchor**, which the agent reads through the existing `vixl
 | Server-sent events | `vixl host` `GET /jobs/{id}/events` (`host.py`) | A pattern to reuse for revision events |
 | Self-contained HTML | `presenter.py` and `presenter_client.py` | No external requests; one inline script and one inline style named by hash in a Content-Security-Policy |
 | Per-client active document | `Session._active()` with `calls.current_client()` | Each MCP connection has its own active document |
-| MCP SDK | `mcp` 1.30 (`mcp>=1.21.1,<2`) | `FastMCP.tool(meta=…)` and resources exist. `ClientCapabilities` allows extra fields, so a client's `extensions` entry can be read. There is no `mcp.server.apps` helper in 1.x; the wiring is done by hand |
+| MCP SDK | `mcp` 1.x and 2.x (`mcp>=1.21.1,<3`) | `tool(meta=…)` and resources exist in both. `ClientCapabilities` allows extra fields, so a client's `extensions` entry can be read. `mcp.server.apps` exists only in 2.x, so the wiring is done by hand |
 
 ## 3. Design in one picture
 
@@ -280,7 +280,7 @@ across the SDK's 1.x and 2.x. The facts this design relies on:
 - The live view is active for a connection only when the client lists `text/html;profile=mcp-app` **and** the server
   allows it (`vixl mcp --live-view`, or `VIXL_LIVE_VIEW=1`; the default is an owner decision, section 11).
 - **Per-connection `tools/list`.** For any other connection, `tools/list` is byte-for-byte what it is today. This needs a
-  per-connection `tools/list` handler: FastMCP 1.x registers tools once per server, so `sdk_compat` wraps the list
+  per-connection `tools/list` handler: the SDK registers tools once per server, so `sdk_compat` wraps the list
   handler, and filters out the live tool and the `_meta.ui` key when the gate is closed. The tested SDK range is recorded
   as for the other private accesses.
 
@@ -567,8 +567,8 @@ follow the roadmap scale.
   desktop and claude.ai. The stage C spike is the gate; stages A and B are useful without it.
 - **Model-context cost of app calls.** The spec does not say. Mitigations: payloads in `structuredContent`, one-line
   `content`, superseding, and slower polling when hidden. Measure in the spike.
-- **SDK internals.** Per-connection tool lists rely on FastMCP 1.x internals. They are isolated in `sdk_compat.py` with
-  a tested version range, as the existing accesses are. MCP SDK 2.x may offer an apps helper; re-check on upgrade.
+- **SDK internals.** Per-connection tool lists rely on SDK internals, which differ between 1.x and 2.x. They are isolated in `sdk_compat.py` with
+  a tested version range, as the existing accesses are. The apps helper of SDK 2.x cannot be used while 1.x is supported.
 - **Shared connections.** Several subagents on one stdio connection share an active document, so the view may jump
   between documents. The header always names the document, and a view attached to a named document stays on it.
 - **Large and animated documents.** Frames are capped; 1:1 uses tiles (stage E); animation is scrubbed, not played.

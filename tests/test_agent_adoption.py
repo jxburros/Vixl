@@ -9,6 +9,7 @@ import re
 
 import pytest
 from fastapi.testclient import TestClient
+from mcp_client import call_tool
 
 from vixl import Project, VixlError
 from vixl.interfaces import Session, create_app, mcp_http_app, mcp_server, serve_mcp
@@ -173,7 +174,7 @@ def test_viewer_refresh_and_notes_are_shared_with_mcp(tmp_path):
     server = mcp_server(path, workspace=tmp_path)
 
     async def read():
-        content = await server.call_tool("vixl_document", {"action": "notes"})
+        content = await call_tool(server, "vixl_document", {"action": "notes"})
         if isinstance(content, tuple):
             content = content[0]
         return json.loads(content[0].text)

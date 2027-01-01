@@ -99,7 +99,7 @@ Python installations intentionally do not self-update or invoke pip. They return
 
 ## Maintaining releases
 
-`.github/workflows/release.yml` builds and tests Windows installers on pull requests that change packaging (`distribution/`, `src/vixl/__init__.py`, the updater, `pyproject.toml` or the workflow itself), on version changes pushed to `main` and on version tags; the push and tag runs also run the full test suite on Linux and Windows before anything is published. Test artifacts can be downloaded from the successful Actions run. Normal CI (`test.yml`) tests Python 3.11–3.14 on Linux, macOS and Windows on every pull request, runs `ruff check`, the golden-image suite, MP4/WebM tests with ffmpeg in one Linux job, and two `pip-audit` jobs: the one over the runtime dependencies (the base install, no extras) fails the run on a known vulnerability, and the one over the extras and dev tools only reports. Every `uses:` in the workflows and in `action.yml` names a full 40-character commit SHA with the release in a comment (`# v7.0.1`); `scripts/check_workflow_pins.py`, run by the lint job, fails on a tag or branch reference. Dependabot proposes dependency (`pyproject.toml` with `uv.lock`) and GitHub Actions updates weekly, one grouped pull request each, SHA pins included. Its pull requests cannot advance the version, so `versions / validate` fails on them until someone pushes a version bump or combines them into a release. `mcp` 2.x is left out until Vixl is ported to it. To exercise the installer on a pull request that does not touch those paths, run the workflow manually (`workflow_dispatch`).
+`.github/workflows/release.yml` builds and tests Windows installers on pull requests that change packaging (`distribution/`, `src/vixl/__init__.py`, the updater, `pyproject.toml` or the workflow itself), on version changes pushed to `main` and on version tags; the push and tag runs also run the full test suite on Linux and Windows before anything is published. Test artifacts can be downloaded from the successful Actions run. Normal CI (`test.yml`) tests Python 3.11–3.14 on Linux, macOS and Windows on every pull request, runs `ruff check`, the golden-image suite, MP4/WebM tests with ffmpeg in one Linux job, and two `pip-audit` jobs: the one over the runtime dependencies (the base install, no extras) fails the run on a known vulnerability, and the one over the extras and dev tools only reports. Every `uses:` in the workflows and in `action.yml` names a full 40-character commit SHA with the release in a comment (`# v7.0.1`); `scripts/check_workflow_pins.py`, run by the lint job, fails on a tag or branch reference. Dependabot proposes dependency (`pyproject.toml` with `uv.lock`) and GitHub Actions updates weekly, one grouped pull request each, SHA pins included. Its pull requests cannot advance the version, so `versions / validate` fails on them until someone pushes a version bump or combines them into a release. To exercise the installer on a pull request that does not touch those paths, run the workflow manually (`workflow_dispatch`).
 
 To publish a stable release:
 
@@ -108,8 +108,8 @@ To publish a stable release:
 3. Tag the reviewed commit with its exact version and push the tag:
 
    ```bash
-   git tag v0.40.0 <reviewed-commit>
-   git push origin v0.40.0
+   git tag v0.41.0 <reviewed-commit>
+   git push origin v0.41.0
    ```
 
 4. The tag workflow re-runs tests, checks tag/package-version consistency and builds the distributions. The publish job then waits in the protected `release` environment until a required reviewer approves the deployment (Actions run, **Review deployments**). Approve only a run whose commit and version you reviewed. After approval it creates a **draft** GitHub release. It uploads every artifact before publishing it as the latest stable release. No release becomes visible to the updater while files are still being uploaded.
@@ -209,6 +209,8 @@ Each release gets a `CHANGELOG.md` section, written as an edit pass over the ent
 
 ### Dependencies
 
+- `mcp` is accepted from 1.21.1 up to 3 (`src/vixl/sdk_compat.py` covers both lines). The `minimum-versions` CI job
+  also installs the newest 1.x and 2.0.0, which the lowest and highest resolutions skip.
 - `pydantic` is declared (`>=2.11,<3`): the MCP modules import it directly. The floor is what `mcp>=1.21.1` itself
   requires (2.12 on Python 3.14); the `minimum-versions` CI job installs the lowest declared versions to keep every
   floor true.

@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 from PIL import Image
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project, VixlError
 from vixl import fetch
@@ -309,7 +310,7 @@ def test_path_and_bytes_imports_take_credit_and_license(tmp_path):
 
 def call(server, name, arguments):
     async def run():
-        result = await server.call_tool(name, arguments)
+        result = await call_tool(server, name, arguments)
         content = result[0] if isinstance(result, tuple) else result
         return json.loads("".join(getattr(item, "text", "") for item in content))
 

@@ -2,6 +2,7 @@ import asyncio
 import json
 
 import pytest
+from mcp_client import call_tool, input_schema
 
 from vixl import Project, VixlError
 from vixl.capabilities import lookup
@@ -104,9 +105,9 @@ def test_discovery_parity_and_aliases(tmp_path):
         server = build_server(Session(workspace=tmp_path))
         tools = {t.name: t for t in await server.list_tools()}
         assert "vixl_reference" in tools
-        args = tools["vixl_apply"].inputSchema["properties"]["operations"]
+        args = input_schema(tools["vixl_apply"])["properties"]["operations"]
         assert args["maxItems"] == 10000
-        result = await server.call_tool("vixl_reference", {"topic": "operations", "name": ["move_layer"]})
+        result = await call_tool(server, "vixl_reference", {"topic": "operations", "name": ["move_layer"]})
         content = result[0] if isinstance(result, tuple) else result
         assert "move" in json.loads(content[0].text)
 

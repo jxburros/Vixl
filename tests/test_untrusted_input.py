@@ -10,7 +10,7 @@ import tracemalloc
 import zipfile
 
 import pytest
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp_client import ToolError, call_tool
 
 from vixl import Project, VixlError
 from vixl.history import patch
@@ -206,7 +206,7 @@ def test_encrypted_and_method99_archives_are_invalid_project(tmp_path, change): 
 
 def call_error(server, name, **arguments):
     with pytest.raises(ToolError) as raised:
-        asyncio.run(server.call_tool(name, arguments))
+        asyncio.run(call_tool(server, name, arguments))
     message = str(raised.value)
     return message, json.loads(message[message.index("{"):])
 
@@ -223,7 +223,7 @@ def test_nul_path_is_invalid_input(tmp_path):  # #676
 
 def test_document_list_hides_absolute_workspace(tmp_path):  # #676
     server = build_server(Session(workspace=tmp_path))
-    content = asyncio.run(server.call_tool("vixl_document", {"action": "list"}))
+    content = asyncio.run(call_tool(server, "vixl_document", {"action": "list"}))
     text = content[0].text if isinstance(content, list) else content[0][0].text
     assert json.loads(text)["workspace"] == "." and str(tmp_path) not in text
 
@@ -236,7 +236,7 @@ def test_mcp_os_errors_show_paths_relative_to_the_workspace(tmp_path, monkeypatc
 
     monkeypatch.setattr(assets, "read_bounded", unreadable)
     server = build_server(Session(workspace=tmp_path))
-    asyncio.run(server.call_tool("vixl_document", {"action": "create", "path": "a.vixl", "width": 20, "height": 20}))
+    asyncio.run(call_tool(server, "vixl_document", {"action": "create", "path": "a.vixl", "width": 20, "height": 20}))
     message, error = call_error(server, "vixl_apply", operations=[{"type": "import-image", "path": "art/photo.png"}])
     assert error["error"] == "io_error" and error["message"] == "Permission denied: art/photo.png"
     assert str(tmp_path) not in message
@@ -396,6 +396,6 @@ def test_mcp_workflow_start_hides_the_absolute_workspace(tmp_path, monkeypatch):
     job = {"kind": "production", "source": "source.vixl", "output": "campaign", "spec": {}}
     for request in ({"workflow": "start", "request": {}},
                     {"workflow": "submit", "request": {"job": job, "start": True}}):
-        content = asyncio.run(server.call_tool("vixl_apply", request))
+        content = asyncio.run(call_tool(server, "vixl_apply", request))
         text = content[0].text if isinstance(content, list) else content[0][0].text
         assert str(tmp_path) not in text and "4242" in text

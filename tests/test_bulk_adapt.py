@@ -3,9 +3,9 @@
 import asyncio
 import json
 
-from mcp.shared.memory import create_connected_server_and_client_session
 from PIL import Image
 import pytest
+from mcp_client import connect, is_error
 
 from vixl import Project, VixlError
 from vixl.interfaces import Session, mcp_server
@@ -151,10 +151,10 @@ def test_edit_layers_works_through_mcp_and_names_the_matches(tmp_path):
     session.apply([{"type": "text", "name": f"price-{i}", "text": "$5", "size": 20, "x": 10, "y": 10 * i} for i in range(1, 4)])
 
     async def scenario():
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with connect(server) as client:
             result = await client.call_tool("vixl_apply", {"document": "menu.vixl", "operations": [
                 {"type": "edit-layers", "where": {"name": "price-*"}, "do": {"type": "text-set", "color": "#c00"}}]})
-            assert not result.isError, result.content
+            assert not is_error(result), result.content
             return json.loads(result.content[0].text)
 
     reply = asyncio.run(scenario())
@@ -328,11 +328,11 @@ def test_adapt_sizes_workflow_over_mcp(tmp_path):
     session.apply([{"type": "text", "name": "t", "text": "Hello", "size": 40, "x": 10, "y": 10, "color": "black"}])
 
     async def scenario():
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with connect(server) as client:
             arguments = {"workflow": "adapt-sizes", "document": "p.vixl", "request_id": "adapt-1",
                          "request": {"sizes": ["story", "800x200"], "directory": "out"}}
             result = await client.call_tool("vixl_apply", arguments)
-            assert not result.isError, result.content
+            assert not is_error(result), result.content
             again = await client.call_tool("vixl_apply", arguments)
             return json.loads(result.content[0].text), json.loads(again.content[0].text)
 
@@ -344,7 +344,7 @@ def test_adapt_sizes_workflow_over_mcp(tmp_path):
 def test_new_operations_are_advertised_and_described(tmp_path):
     async def scenario():
         server = mcp_server(workspace=tmp_path)
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with connect(server) as client:
             result = await client.call_tool("vixl_reference", {"topic": "operations", "name": ["edit-layers", "adapt-layout"]})
             return json.loads(result.content[0].text)
 
@@ -380,10 +380,10 @@ def test_mcp_apply_defaults_to_brief_and_text_add_too(tmp_path):
     server = mcp_server(workspace=tmp_path)
 
     async def scenario():
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with connect(server) as client:
             async def call(tool, **args):
                 result = await client.call_tool(tool, args)
-                assert not result.isError, result.content
+                assert not is_error(result), result.content
                 return json.loads(result.content[0].text)
 
             await call("vixl_document", action="create", path="a.vixl", width=300, height=200)

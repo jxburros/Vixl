@@ -77,9 +77,9 @@ def action(tool, name):
 
 
 def image(data):
-    from mcp.server.fastmcp import Image
+    from .sdk_compat import image as sdk_image
 
-    return Image(data=data, format="png")
+    return sdk_image(data, "png")
 
 
 @lru_cache(maxsize=None)

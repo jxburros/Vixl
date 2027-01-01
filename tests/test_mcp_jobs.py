@@ -5,10 +5,10 @@ import json
 import threading
 import time
 
-from mcp.shared.memory import create_connected_server_and_client_session
 import pytest
+from mcp_client import connect, input_schema, is_error
 
-from vixl import Project
+from vixl import Project, sdk_compat
 from vixl.calls import CALL, CallState
 from vixl.errors import VixlError
 from vixl.interfaces import Session, mcp_server
@@ -38,12 +38,12 @@ class Client:
         progress = arguments.pop("_progress", None)
         result = await self.session.call_tool(name, arguments, progress_callback=progress)
         text = "".join(getattr(item, "text", "") for item in result.content)
-        return (result.isError, text) if result.isError else json.loads(text)
+        return (is_error(result), text) if is_error(result) else json.loads(text)
 
 
 def run(server, scenario):
     async def main():
-        async with create_connected_server_and_client_session(server._mcp_server) as session:
+        async with connect(server) as session:
             return await scenario(Client(session))
 
     return asyncio.run(main())
@@ -174,8 +174,7 @@ def test_batches_report_progress_notifications(tmp_path):
 def test_the_last_progress_notification_reaches_the_client_before_the_result(tmp_path, monkeypatch):
     # Notifications are sent from the worker thread onto the event loop; a slow send used to let the result
     # overtake the last one, and a client that stops listening at the result never saw it.
-    from mcp.server.fastmcp import Context
-
+    Context = sdk_compat.context_class()
     original = Context.report_progress
 
     async def slow(self, *args, **kwargs):
@@ -240,8 +239,8 @@ def test_active_document_is_per_client_and_results_name_the_document(tmp_path):
     server = mcp_server(workspace=tmp_path)
 
     async def main():
-        async with create_connected_server_and_client_session(server._mcp_server) as one:
-            async with create_connected_server_and_client_session(server._mcp_server) as two:
+        async with connect(server) as one:
+            async with connect(server) as two:
                 a, b = Client(one), Client(two)
                 made = await a.call("vixl_document", action="create", path="a.vixl", width=100, height=50)
                 assert made["path"] == "a.vixl"
@@ -264,7 +263,7 @@ def test_active_document_is_per_client_and_results_name_the_document(tmp_path):
                 await a.call("vixl_document", action="open", path="b.vixl")
                 assert (await a.call("vixl_document"))[0]
                 # A client that never opened anything has no default once several documents are open.
-                async with create_connected_server_and_client_session(server._mcp_server) as three:
+                async with connect(server) as three:
                     failed = await Client(three).call("vixl_document")
                     assert failed[0] and "ambiguous_document" in failed[1]
                     # An explicit document= still works and is named.
@@ -389,15 +388,15 @@ def test_instructions_describe_jobs_and_ids(tmp_path):
 def test_tool_schemas_offer_request_id_and_as_job_only_where_they_help(tmp_path):
     async def scenario():
         tools = {t.name: t for t in await mcp_server(workspace=tmp_path).list_tools()}
-        apply = tools["vixl_apply"].inputSchema["properties"]
+        apply = input_schema(tools["vixl_apply"])["properties"]
         assert {"request_id", "as_job"} <= set(apply) and "ctx" not in apply
-        assert "request_id" in tools["vixl_document"].inputSchema["properties"]
-        assert "as_job" not in tools["vixl_document"].inputSchema["properties"]
-        export = tools["vixl_export"].inputSchema["properties"]
+        assert "request_id" in input_schema(tools["vixl_document"])["properties"]
+        assert "as_job" not in input_schema(tools["vixl_document"])["properties"]
+        export = input_schema(tools["vixl_export"])["properties"]
         assert {"request_id", "as_job"} <= set(export)
-        assert "as_job" in tools["vixl_check"].inputSchema["properties"]
+        assert "as_job" in input_schema(tools["vixl_check"])["properties"]
         for name in ("vixl_job", "vixl_render", "vixl_reference"):
-            assert not {"request_id", "as_job"} & set(tools[name].inputSchema["properties"])
+            assert not {"request_id", "as_job"} & set(input_schema(tools[name])["properties"])
 
     asyncio.run(scenario())
 

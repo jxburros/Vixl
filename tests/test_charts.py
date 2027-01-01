@@ -7,6 +7,7 @@ from xml.etree import ElementTree
 
 import numpy as np
 import pytest
+from mcp_client import call_tool, input_schema
 
 from vixl import Project
 from vixl.plugins.charts.charts import format_number, nice_scale
@@ -773,15 +774,15 @@ def test_service_operations_accept_charts(tmp_path):
     async def run():
         server = mcp_server(workspace=tmp_path)
         tools = {t.name: t for t in await server.list_tools()}
-        schema = tools["vixl_apply"].inputSchema
+        schema = input_schema(tools["vixl_apply"])
         operations = [
             {"type": "chart", "name": "c", "kind": "donut", "categories": ["a", "b"], "series": [{"name": "s", "values": [1, 2]}]},
             {"type": "chart-data", "target": "c", "set": [{"category": "a", "value": 5}]}]
         jsonschema.validate({"operations": operations}, schema)
-        await server.call_tool("vixl_document", {"action": "create", "path": "c.vixl", "width": 400, "height": 300})
-        await server.call_tool("vixl_apply", {"operations": operations})
+        await call_tool(server, "vixl_document", {"action": "create", "path": "c.vixl", "width": 400, "height": 300})
+        await call_tool(server, "vixl_apply", {"operations": operations})
         with pytest.raises(Exception, match="radar"):
-            await server.call_tool("vixl_apply", {"operations": [{"type": "chart", "kind": "radar"}]})
+            await call_tool(server, "vixl_apply", {"operations": [{"type": "chart", "kind": "radar"}]})
 
     asyncio.run(run())
 

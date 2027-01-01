@@ -5,6 +5,7 @@ import io
 
 from PIL import Image
 import pytest
+from mcp_client import call_tool, input_schema
 
 from vixl import Project
 from vixl.assets import add_image
@@ -473,8 +474,8 @@ def test_mcp_design_schema_measurement_and_typed_tools(tmp_path):
         tools = {tool.name: tool for tool in await server.list_tools()}
         ai = {tool.name for tool in await mcp_server(tmp_path / "p.vixl", tools="ai").list_tools()}
         assert {"vixl_ai_remove", "vixl_ai_content_aware_fill", "vixl_ai_select_subject"} <= ai
-        assert "measure" in tools["vixl_check"].inputSchema["properties"]["action"]["enum"]
-        schema = tools["vixl_apply"].inputSchema
+        assert "measure" in input_schema(tools["vixl_check"])["properties"]["action"]["enum"]
+        schema = input_schema(tools["vixl_apply"])
         for op in [
             {"type": "shape", "shape": "ellipse", "name": "sun"},
             {"type": "group", "targets": ["sun"], "name": "g"},
@@ -493,8 +494,8 @@ def test_mcp_design_schema_measurement_and_typed_tools(tmp_path):
         ]:
             # The advertised schema only types the item; the operation's own schema is checked when applied.
             with pytest.raises(Exception):
-                await server.call_tool("vixl_apply", {"operations": [op], "dry_run": True})
-        result = await server.call_tool("vixl_check", {"action": "measure", "point": [1, 1], "foreground": "black"})
+                await call_tool(server, "vixl_apply", {"operations": [op], "dry_run": True})
+        result = await call_tool(server, "vixl_check", {"action": "measure", "point": [1, 1], "foreground": "black"})
         assert result
 
     asyncio.run(run())

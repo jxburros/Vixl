@@ -7,6 +7,7 @@ import re
 from PIL import Image
 import numpy as np
 import pytest
+from mcp_client import call_tool, input_schema
 
 from vixl import Project, VixlError
 from vixl.interfaces import Session, mcp_server
@@ -18,7 +19,7 @@ def call(server, name, arguments):
 
     async def run():
         try:
-            result = await server.call_tool(name, arguments)
+            result = await call_tool(server, name, arguments)
         except Exception as exc:  # FastMCP surfaces tool failures as ToolError
             return True, str(exc), []
         content = result[0] if isinstance(result, tuple) else result
@@ -153,14 +154,14 @@ def test_lean_schema_and_schema_lookup(tmp_path):
         return {t.name: t for t in await server.list_tools()}
 
     full = asyncio.run(sizes(mcp_server(workspace=tmp_path)))
-    assert len(json.dumps(full["vixl_apply"].inputSchema)) < 2000
+    assert len(json.dumps(input_schema(full["vixl_apply"]))) < 2000
     assert "vixl_ai_plan" not in full
     planner = asyncio.run(sizes(mcp_server(workspace=tmp_path, tools="ai", planner=True)))["vixl_ai_plan"]
-    assert {"operations", "image", "target", "region"} <= set(planner.inputSchema["properties"])
-    assert len(json.dumps(planner.inputSchema)) < 2000
+    assert {"operations", "image", "target", "region"} <= set(input_schema(planner)["properties"])
+    assert len(json.dumps(input_schema(planner))) < 2000
     for tool in full.values():
         # No pydantic-generated titles (string annotations); a content field named "title" is fine.
-        assert not re.search(r'"title": "', json.dumps(tool.inputSchema))
+        assert not re.search(r'"title": "', json.dumps(input_schema(tool)))
     _, text, _ = call(mcp_server(workspace=tmp_path), "vixl_reference", {"topic": "operations", "name": ["shape", "rect_angle"]})
     result = json.loads(text)
     assert "rectangle" in result["shape"]["properties"]["shape"]["enum"]

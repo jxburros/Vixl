@@ -7,6 +7,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project, VixlError, typefaces
 from vixl.cli import dispatch
@@ -108,7 +109,7 @@ def test_cli_and_mcp_return_the_source(tmp_path, monkeypatch):
     server = mcp_server(workspace=tmp_path)
 
     async def call(name, arguments):
-        content = await server.call_tool(name, arguments)
+        content = await call_tool(server, name, arguments)
         content = content[0] if isinstance(content, tuple) else content
         return json.loads("".join(getattr(item, "text", "") for item in content))
 

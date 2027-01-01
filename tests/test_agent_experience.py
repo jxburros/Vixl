@@ -8,6 +8,7 @@ import subprocess
 
 import pytest
 from PIL import Image, ImageChops
+from mcp_client import call_tool
 
 from vixl import Project, VixlError
 from vixl.interfaces import Session
@@ -16,7 +17,7 @@ from vixl.mcp_tools import build_server
 
 def call(server, tool, **arguments):
     """The JSON result of one MCP tool call and the images it returned."""
-    content = asyncio.run(server.call_tool(tool, arguments))
+    content = asyncio.run(call_tool(server, tool, arguments))
     content = content[0] if isinstance(content, tuple) else content
     values = [json.loads(item.text) for item in content if getattr(item, "text", None)]
     images = [item for item in content if getattr(item, "data", None)]
@@ -25,7 +26,7 @@ def call(server, tool, **arguments):
 
 def call_error(server, tool, **arguments):
     with pytest.raises(Exception) as raised:  # noqa: PT011 - the SDK's ToolError carries our JSON
-        asyncio.run(server.call_tool(tool, arguments))
+        asyncio.run(call_tool(server, tool, arguments))
     message = str(raised.value)
     return json.loads(message[message.index("{"):])
 

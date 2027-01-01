@@ -2,6 +2,7 @@
 clumped scatter as review findings, on by default and failing the final profile unless waived."""
 
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.checks import CHECKS
@@ -203,7 +204,7 @@ def test_check_command_line_and_mcp_select_the_family(tmp_path):
 
     async def call():
         server = build_server(Session(workspace=tmp_path))
-        result = await server.call_tool("vixl_check", {"checks": ["composition"], "document": "a.vixl"})
+        result = await call_tool(server, "vixl_check", {"checks": ["composition"], "document": "a.vixl"})
         content = result[0] if isinstance(result, tuple) else result
         return json.loads(content[0].text)
 
@@ -370,7 +371,7 @@ def test_headline_lockups_group_by_proximity(name):
 
 
 @pytest.mark.parametrize("seed", [1001, 1005, 2003])
-def test_rolled_posters_keep_their_hierarchy_and_spacing(seed, tmp_path):  # #680
+def test_rolled_posters_keep_their_hierarchy_and_spacing(seed, tmp_path, stub_fonts):  # #680
     # A roll's thumbnail minimum (85 px on an 18x24 sheet) is larger than the distance one (81 px); it flattens
     # caption, body and lead too, so the roll records and spaces by the raised body and steps the roles up.
     from vixl.typefaces import roll_document

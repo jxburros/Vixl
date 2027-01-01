@@ -10,6 +10,7 @@ import time
 
 from PIL import Image
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project, VixlError
 from vixl.interfaces import Session
@@ -266,7 +267,7 @@ def test_mcp_and_rest_exports(tmp_path):
     deck().save(tmp_path / "deck.vixl")
     session = Session(workspace=tmp_path)
     server = build_server(session)
-    result = asyncio.run(server.call_tool("vixl_export", {
+    result = asyncio.run(call_tool(server, "vixl_export", {
         "path": "deck.html", "document": "deck.vixl", "pages": "1-2", "presenter": {"theme": "auto", "notes": False}}))
     info = json.loads(result[0][0].text) if isinstance(result, tuple) else json.loads(result[0].text)
     assert info["slides"] == 2 and info["format"] == "HTML" and info["notes"] == 0

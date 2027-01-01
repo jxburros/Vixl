@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.errors import VixlError
@@ -23,7 +24,7 @@ def mcp(workspace):
     def call(name, **arguments):
         if name in ("font-pair", "font-install"):  # a session step: run it in a batch and return its result
             return call("vixl_apply", operations=[{"type": name, **arguments}])["steps"][0]["result"]
-        result = asyncio.run(server.call_tool(name, arguments))
+        result = asyncio.run(call_tool(server, name, arguments))
         content = result[0] if isinstance(result, tuple) else result
         return json.loads(content[0].text)
 

@@ -1,8 +1,8 @@
 """How MCP tool calls run: off the event loop, with progress, background jobs and retries.
 
-FastMCP calls a plain function tool directly on the event loop, so one slow render blocks every
-other call (and the heartbeat) of every client sharing the server, and a client that gives up
-after 60 s still has its edit applied, with nothing to tell it so. Every tool therefore runs in a
+The 1.x SDK calls a plain function tool directly on the event loop, so one slow render blocks every
+other call (and the heartbeat) of every client sharing the server; 2.x uses a thread, but with either a
+client that gives up after 60 s still has its edit applied, with nothing to tell it so. Every tool therefore runs in a
 worker thread through ``Runtime.wrap``:
 
 * A call that outlives ``inline_seconds`` (default 40) is *detached*: it keeps running, and the
@@ -25,7 +25,7 @@ worker thread through ``Runtime.wrap``:
   points at the job that is still running. A recent-id store (``idempotency.RequestLog``, shared with
   ``vixl host``) is kept per document and bounded.
 * Results name the document they acted on. A call without ``document`` never falls back to a
-  document another caller chose: the client identity is the MCP connection (``ctx.session``), which
+  document another caller chose: the client identity is the MCP connection (``sdk_compat.client_identity``), which
   subagents of one host share, so once a connection has touched several open documents such a call
   is refused (``Session.active``).
 """
@@ -50,6 +50,7 @@ from pydantic import Field
 from .calls import CALL, UNKNOWN, CallState
 from .errors import Cancelled, VixlError, for_surface, friendly, memory_guard, require
 from .idempotency import MAX_PER_DOCUMENT, MAX_REMEMBERED_BYTES, MAX_REQUESTS, RequestLog, fingerprint  # noqa: F401
+from .sdk_compat import client_identity, context_class, progress_token, wrap_tool_run
 
 DEFAULT_INLINE_SECONDS = 40
 DEFAULT_WORKERS = 32
@@ -217,8 +218,6 @@ class Runtime:
 
     def wrap(self, fn):
         """An async tool that runs ``fn`` in a worker thread, with the extras this tool offers."""
-        from mcp.server.fastmcp import Context
-
         name = fn.__name__
         returns = fn.__annotations__.get("return")
         extras = {}
@@ -226,7 +225,7 @@ class Runtime:
             extras["request_id"] = RequestId
         if takes_job(name):
             extras["as_job"] = AsJob
-        extras["ctx"] = Context
+        extras["ctx"] = context_class()
 
         @functools.wraps(fn)
         async def wrapper(*args, **kwargs):
@@ -246,7 +245,7 @@ class Runtime:
         return wrapper
 
     def watch_arguments(self, registered):
-        """Report arguments a tool does not take. FastMCP drops them silently, so a misspelt option
+        """Report arguments a tool does not take. The SDK drops them silently, so a misspelt option
         (``detial="full"``) would look like success; the result gets a warning naming it instead."""
         known = set(registered.parameters.get("properties", {}))
         original = registered.run
@@ -260,8 +259,6 @@ class Runtime:
             finally:
                 if token is not None:
                     UNKNOWN.reset(token)
-
-        from .sdk_compat import wrap_tool_run
 
         wrap_tool_run(registered, run)
 
@@ -357,11 +354,7 @@ class Runtime:
         return result
 
     def reporter(self, box, ctx, loop):
-        try:
-            meta = ctx.request_context.meta
-            token = meta.progressToken if meta else None
-        except (AttributeError, ValueError):
-            token = None
+        token = progress_token(ctx)
 
         def report(done, total=None, message=None, timing=None):
             box.progress = {"done": done, **({"total": total} if total else {}), **({"message": message} if message else {}),
@@ -468,11 +461,11 @@ class Runtime:
         as_job = kwargs.pop("as_job", False)
         loop = asyncio.get_running_loop()
         try:
-            client = ctx.session if ctx is not None else None
+            client, lasting = client_identity(ctx) if ctx is not None else (None, True)
         except ValueError:
-            client = None
+            client, lasting = None, True
         box = _Box()
-        state = CallState(client=client, report=self.reporter(box, ctx, loop) if ctx is not None else None)
+        state = CallState(client=client, lasting=lasting, report=self.reporter(box, ctx, loop) if ctx is not None else None)
         box.state = state
         entry = None
         if request_id:

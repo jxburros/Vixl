@@ -5,6 +5,7 @@ import json
 import time
 
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.call_limits import GATE, CallLimits, check_export
@@ -121,7 +122,7 @@ def mcp(session):
     server = build_server(session)
 
     def call(name, **arguments):
-        result = asyncio.run(server.call_tool(name, arguments))
+        result = asyncio.run(call_tool(server, name, arguments))
         content = result[0] if isinstance(result, tuple) else result
         return json.loads(content[0].text)
 

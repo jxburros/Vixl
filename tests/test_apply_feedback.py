@@ -3,11 +3,11 @@
 import asyncio
 import json
 
-from mcp.shared.memory import create_connected_server_and_client_session
 from PIL import Image
 import io
 
 import pytest
+from mcp_client import connect, is_error
 
 from vixl import Project, VixlError
 from vixl.interfaces import Session, mcp_server
@@ -243,10 +243,10 @@ def test_batch_tool_over_mcp_and_require_document(tmp_path):
     batch_session(tmp_path)
 
     async def scenario():
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with connect(server) as client:
             async def call(**args):
                 result = await client.call_tool("vixl_export", {"kind": "batch", **args})
-                return result.isError, "".join(c.text for c in result.content)
+                return is_error(result), "".join(c.text for c in result.content)
 
             failed, text = await call(targets=[{"path": "x.png"}])
             assert failed and "document_required" in text
@@ -261,7 +261,7 @@ def test_misspelt_tool_arguments_are_refused_with_the_closest_names(tmp_path):
     server = mcp_server(workspace=tmp_path)
 
     async def scenario():
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with connect(server) as client:
             await client.call_tool("vixl_document", {"action": "create", "path": "a.vixl", "width": 64, "height": 64})
             applied = await client.call_tool("vixl_apply", {
                 "operations": [{"type": "solid", "name": "bg"}], "detial": "full", "dryrun": True})
@@ -273,9 +273,9 @@ def test_misspelt_tool_arguments_are_refused_with_the_closest_names(tmp_path):
     applied, preview, job, fine = asyncio.run(scenario())
     # Unadvertised arguments are options of the chosen action: a misspelt one is an error naming the right one,
     # and nothing is applied.
-    assert applied.isError and "'detial' (did you mean 'detail'?)" in applied.content[0].text
+    assert is_error(applied) and "'detial' (did you mean 'detail'?)" in applied.content[0].text
     assert "'dryrun' (did you mean 'dry_run'?)" in applied.content[0].text
-    assert preview.isError and "'regoin' (did you mean 'region'?)" in preview.content[0].text
+    assert is_error(preview) and "'regoin' (did you mean 'region'?)" in preview.content[0].text
     assert fine["layers"] == []
     # A tool without options still runs and warns about the argument it dropped.
     assert "'wiat' (did you mean 'wait'?)" in job["warnings"][0]
@@ -285,11 +285,11 @@ def test_create_and_export_make_missing_directories_over_mcp(tmp_path):
     server = mcp_server(workspace=tmp_path)
 
     async def scenario():
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with connect(server) as client:
             async def call(tool, **args):
                 result = await client.call_tool(tool, args)
                 text = "".join(item.text for item in result.content)
-                return (True, text) if result.isError else json.loads(text)
+                return (True, text) if is_error(result) else json.loads(text)
 
             made = await call("vixl_document", action="create", path="clients/acme/2026/poster.vixl", width=40, height=40)
             assert made["path"] == "clients/acme/2026/poster.vixl"

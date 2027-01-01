@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 import os
 from pathlib import Path
 import stat
-from typing import IO, TYPE_CHECKING, Any
+import time
+from typing import IO, TYPE_CHECKING, Any, TypeVar
 import uuid
 
 if TYPE_CHECKING:
     from filelock import BaseFileLock
 
 StrPath = str | os.PathLike[str]
+T = TypeVar("T")
 
 
 def stamp(path: StrPath) -> tuple[int, int, int, int, int]:
@@ -72,6 +74,18 @@ def temporary(directory: StrPath, suffix: str = ".tmp", like: StrPath | None = N
         except OSError:
             pass
     return fd, str(path)
+
+
+def when_free(action: Callable[[], T], attempts: int = 10) -> T:
+    """Run ``action`` (open or replace a file another process may be using), retrying for about half a second when
+    access is denied. Windows refuses to open a file in the instant it is replaced, and to replace one that is open;
+    elsewhere neither happens, so a denial there is real and raised at once."""
+    for attempt in range(attempts - 1 if os.name == "nt" else 0):
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(0.01 * (attempt + 1))
+    return action()
 
 
 @contextmanager

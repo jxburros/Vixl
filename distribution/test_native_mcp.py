@@ -14,6 +14,11 @@ from mcp.client.stdio import stdio_client
 from PIL import Image
 
 
+def wire(item):
+    """An SDK object under the protocol's names (the Python attribute names differ between mcp 1.x and 2.x)."""
+    return item.model_dump(mode="json", by_alias=True)
+
+
 async def verify(executable, workspace):
     Image.new("RGB", (2400, 1600), "blue").save(workspace / "input photo.jpg")
     env = {**os.environ, "VIXL_NO_UPDATE": "1"}
@@ -32,11 +37,11 @@ async def verify(executable, workspace):
             await client.initialize()
             tools = {tool.name: tool for tool in (await client.list_tools()).tools}
             assert "vixl_reference" in tools and "vixl_ai_remove_background" not in tools
-            assert "oneOf" not in json.dumps(tools["vixl_apply"].inputSchema["properties"]["operations"])
+            assert "oneOf" not in json.dumps(wire(tools["vixl_apply"])["inputSchema"]["properties"]["operations"])
 
             async def call(tool, **arguments):
                 result = await client.call_tool(tool, arguments)
-                assert not result.isError, result
+                assert not wire(result).get("isError"), result
                 return result
 
             await call("vixl_document", action="create", path="new.vixl", width=2400, height=1600)

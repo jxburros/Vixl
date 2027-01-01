@@ -1,6 +1,7 @@
 """Service policy: REST path confinement (#668), bearer-token handling (#674), cleartext warnings (#624)."""
 
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.errors import VixlError
@@ -64,7 +65,7 @@ def test_mcp_check_confines_the_sample_through_the_shared_session_path(form):
     server = mcp_server(workspace=form.parent)
 
     async def run():
-        return await server.call_tool("vixl_check", {"document": "form.vixl", "checks": ["form"],
+        return await call_tool(server, "vixl_check", {"document": "form.vixl", "checks": ["form"],
                                                      "sample": "../outside.csv"})
 
     with pytest.raises(Exception, match="outside the workspace"):

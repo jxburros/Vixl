@@ -8,6 +8,7 @@ import zipfile
 
 from PIL import Image, ImageGrab
 import pytest
+from mcp_client import ToolError, call_tool
 
 from vixl import Project, VixlError
 from vixl.interfaces import Session, mcp_server
@@ -89,7 +90,7 @@ def test_failed_save_preserves_document(tmp_path, monkeypatch, failure):
 
 
 @pytest.mark.parametrize('entry', ['public', 'builder'])
-@pytest.mark.parametrize('version', ['2.2.0', '1.21.0', '1.11.0'])
+@pytest.mark.parametrize('version', ['3.0.0', '1.21.0', '1.11.0'])
 def test_incompatible_mcp_sdk_names_version_and_install_fix(tmp_path, monkeypatch, entry, version):
     monkeypatch.setattr(importlib.metadata, 'version', lambda name: version)
     with pytest.raises(VixlError) as error:
@@ -98,12 +99,11 @@ def test_incompatible_mcp_sdk_names_version_and_install_fix(tmp_path, monkeypatc
         else:
             build_server(Session(workspace=tmp_path))
     assert error.value.code == 'missing_dependency'
-    assert version in str(error.value) and "pip install 'mcp>=1.21.1,<2'" in str(error.value)
+    assert version in str(error.value) and "pip install 'mcp>=1.21.1,<3'" in str(error.value)
 
 
 @pytest.mark.parametrize('enabled', [False, True, 'env'])
 def test_mcp_screen_capture_requires_server_opt_in(tmp_path, monkeypatch, enabled):
-    from mcp.server.fastmcp.exceptions import ToolError
     monkeypatch.delenv('VIXL_ALLOW_SCREEN_CAPTURE', raising=False)
     calls = []
     def grab(**options):
@@ -116,7 +116,7 @@ def test_mcp_screen_capture_requires_server_opt_in(tmp_path, monkeypatch, enable
     # Permission is fixed when the server starts, not by a later environment change.
     monkeypatch.setenv('VIXL_ALLOW_SCREEN_CAPTURE', '0' if enabled else '1')
     async def capture():
-        return await server.call_tool('vixl_apply', {'workflow': 'screen-capture', 'request': {'output': 'shot.png'}})
+        return await call_tool(server, 'vixl_apply', {'workflow': 'screen-capture', 'request': {'output': 'shot.png'}})
     if not enabled:
         with pytest.raises(ToolError, match='allow-screen-capture'):
             asyncio.run(capture())
