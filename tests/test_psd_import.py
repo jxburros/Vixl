@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
+from mcp_client import call_tool
 
 from vixl import psd_reader
 from vixl.errors import VixlError
@@ -333,7 +334,7 @@ def test_mcp_step_and_rest_import_a_psd(tmp_path):
     session = Session(workspace=tmp_path)
     session.create("a.vixl", 16, 16)
     server = build_server(session)
-    asyncio.run(server.call_tool("vixl_apply", {"operations": [{"type": "import-document", "path": "art.psd"}]}))
+    asyncio.run(call_tool(server, "vixl_apply", {"operations": [{"type": "import-document", "path": "art.psd"}]}))
     with session.project() as project:
         assert project.find_layer("Hill")["mask"] and project.state["canvas"]["height"] == 64
     Project(10, 10, "transparent").save(tmp_path / "api.vixl")

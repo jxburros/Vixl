@@ -4,6 +4,7 @@ import asyncio
 import json
 
 import pytest
+from mcp_client import call_tool, input_schema
 
 from vixl import Project, VixlError
 from vixl.cli import check_names, main
@@ -148,7 +149,7 @@ def test_mcp_argument_errors_use_the_json_error_shape(tmp_path):
     server = mcp_server(workspace=tmp_path)
 
     async def run():
-        return await server.call_tool("vixl_job", {"wait": "soon"})
+        return await call_tool(server, "vixl_job", {"wait": "soon"})
 
     with pytest.raises(Exception) as caught:
         asyncio.run(run())
@@ -160,7 +161,7 @@ def test_mcp_errors_name_mcp_tools(tmp_path):
     server = mcp_server(workspace=tmp_path)
 
     async def run(name, arguments):
-        return await server.call_tool(name, arguments)
+        return await call_tool(server, name, arguments)
 
     asyncio.run(run("vixl_document", {"action": "create", "path": "a.vixl", "width": 400, "height": 300}))
     with pytest.raises(Exception) as caught:
@@ -175,7 +176,7 @@ def test_tool_texts_only_name_served_tools(tmp_path):
     server = mcp_server(workspace=tmp_path)
     listed = asyncio.run(server.list_tools())
     served = {tool.name for tool in listed}
-    text = server.instructions + " ".join((tool.description or "") + json.dumps(tool.inputSchema) for tool in listed)
+    text = server.instructions + " ".join((tool.description or "") + json.dumps(input_schema(tool)) for tool in listed)
     assert set(re.findall(r"vixl_[a-z_]+", text)) <= served
 
 
@@ -198,10 +199,10 @@ def test_rest_routes_name_unknown_fields_and_ask_for_a_bearer_token(tmp_path):
 
 
 def test_mcp_server_info_reports_the_vixl_version(tmp_path):
-    from vixl import __version__
+    from vixl import __version__, sdk_compat
 
     server = mcp_server(workspace=tmp_path)
-    assert server._mcp_server.create_initialization_options().server_version == __version__
+    assert sdk_compat.low_level(server).create_initialization_options().server_version == __version__
 
 
 def test_release_checksums_cover_every_published_asset():

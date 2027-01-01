@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image
 import pypdf
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.errors import VixlError
@@ -277,7 +278,7 @@ def test_cli_workflow_schema_and_mcp(tmp_path):
 
     async def call(name, arguments):
         try:
-            result = await server.call_tool(name, arguments)
+            result = await call_tool(server, name, arguments)
         except Exception as exc:  # a ToolError carries the JSON error
             return {"failed": str(exc)}
         content = result[0] if isinstance(result, tuple) else result

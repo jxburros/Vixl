@@ -345,13 +345,14 @@ def test_mcp_http_refuses_an_oversized_body_before_the_sdk_reads_it(tmp_path, mo
     server = mcp_server(workspace=tmp_path)
     app = mcp_http_app(server, token=TOKEN, max_body_bytes=2048)
     reached = []
-    handle = server.session_manager.handle_request
+    route = next(route for route in app.routes if route.path == "/mcp")  # The SDK's own handler.
+    handle = route.app
 
     async def spy(scope, receive, send):
         reached.append(scope["path"])
         return await handle(scope, receive, send)
 
-    monkeypatch.setattr(server.session_manager, "handle_request", spy)
+    monkeypatch.setattr(route, "app", spy)
     headers = {**AUTH, "Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
     message = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
                "params": {"protocolVersion": "2025-03-26", "capabilities": {},

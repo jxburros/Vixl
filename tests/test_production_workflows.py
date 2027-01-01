@@ -6,6 +6,7 @@ import zipfile
 
 import pytest
 from PIL import Image
+from mcp_client import call_tool, input_schema
 
 from vixl import Project
 from vixl.errors import VixlError
@@ -444,8 +445,8 @@ def test_mcp_has_production_tools(tmp_path):
 
     server = mcp_server(workspace=tmp_path)
     tools = {t.name: t for t in asyncio.run(server.list_tools())}
-    assert "workflow" in tools["vixl_apply"].inputSchema["properties"] and "vixl_reference" in tools
-    result = asyncio.run(server.call_tool("vixl_reference", {"topic": "workflows", "name": "merge-impose"}))
+    assert "workflow" in input_schema(tools["vixl_apply"])["properties"] and "vixl_reference" in tools
+    result = asyncio.run(call_tool(server, "vixl_reference", {"topic": "workflows", "name": "merge-impose"}))
     assert "merge-impose" in str(result)
 
 
@@ -531,7 +532,7 @@ def test_mcp_executes_contract_workflow(tmp_path):
     server = mcp_server(tmp_path / "p.vixl")
 
     async def invoke():
-        return await server.call_tool("vixl_apply", {"workflow": "check", "request": {"suite": suite()}})
+        return await call_tool(server, "vixl_apply", {"workflow": "check", "request": {"suite": suite()}})
 
     blocks = asyncio.run(invoke())
     if isinstance(blocks, tuple):

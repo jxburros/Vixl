@@ -7,10 +7,12 @@ import sys
 from fastapi.testclient import TestClient
 from PIL import Image
 import pytest
+from mcp_client import call_tool, is_error
 
 from vixl import Project, VixlError
 from vixl.plugins.ai.ai import ai_command, encoded, generate, plan
 from vixl.interfaces import create_app
+from vixl.sdk_compat import wire
 
 
 @pytest.fixture
@@ -333,17 +335,17 @@ def test_real_mcp_stdio_handshake_and_tools(project_path):
         async with stdio_client(params) as (read, write):
             async with ClientSession(read, write) as client:
                 initialized = await client.initialize()
-                assert initialized.serverInfo.name == "Vixl"
+                assert wire(initialized)["serverInfo"]["name"] == "Vixl"
                 listed = await client.list_tools()
                 assert "vixl_apply" in [t.name for t in listed.tools]
                 result = await client.call_tool("vixl_document", {})
-                assert not result.isError
+                assert not is_error(result)
                 result = await client.call_tool(
                     "vixl_apply", {"operations": [{"type": "move", "target": "logo", "y": 3}]}
                 )
-                assert not result.isError
+                assert not is_error(result)
                 result = await client.call_tool("vixl_render", {})
-                assert not result.isError and result.content[0].type == "image"
+                assert not is_error(result) and result.content[0].type == "image"
 
     asyncio.run(run())
     assert Project.load(project_path).layer()["y"] == 3
@@ -414,7 +416,7 @@ def test_ai_analyze_results_name_provider_text_as_untrusted(project_path, monkey
     server = build_server(Session(project_path), tools="ai")
 
     def call(name, arguments):
-        result = asyncio.run(server.call_tool(name, arguments))
+        result = asyncio.run(call_tool(server, name, arguments))
         return json.loads((result[0] if isinstance(result, tuple) else result)[0].text)
 
     for capability, paths in expected.items():

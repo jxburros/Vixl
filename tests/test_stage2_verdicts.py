@@ -4,6 +4,7 @@ import json
 
 import pytest
 from PIL import Image
+from mcp_client import ToolError, call_tool
 
 from vixl import Project, VixlError
 from vixl.call_limits import CallLimits, check_export, quote
@@ -121,12 +122,11 @@ def test_quote_matches_limits_without_writing(tmp_path, monkeypatch):
     ({"operations": [{"type": "solid", "color": "red"}], "options": {"detail": "summary"}}, "brief"),
 ])
 def test_errors_are_small_and_actionable(tmp_path, arguments, expected):
-    from mcp.server.fastmcp.exceptions import ToolError
 
     server = build_server(Session(workspace=tmp_path))
-    asyncio.run(server.call_tool("vixl_document", {"action": "create", "path": "a.vixl", "width": 800, "height": 600}))
+    asyncio.run(call_tool(server, "vixl_document", {"action": "create", "path": "a.vixl", "width": 800, "height": 600}))
     with pytest.raises(ToolError) as exc:
-        asyncio.run(server.call_tool("vixl_apply", arguments))
+        asyncio.run(call_tool(server, "vixl_apply", arguments))
     message = str(exc.value)
     assert len(message) < 600
     assert expected in message and '"schema"' not in message

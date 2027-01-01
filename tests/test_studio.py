@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.assets import add_image
@@ -472,7 +473,7 @@ def test_mcp_has_small_complete_workflow_surface(session):
     assert len(names) <= 7
     assert {"vixl_apply", "vixl_reference", "vixl_export"} <= names
     result = asyncio.run(
-        server.call_tool("vixl_apply", {"workflow": "resource-list", "request": {"kind": "workflows"}})
+        call_tool(server, "vixl_apply", {"workflow": "resource-list", "request": {"kind": "workflows"}})
     )
     assert "neon-sign" in str(result)
 
@@ -598,7 +599,7 @@ def test_mcp_exact_schemas_retain_geometric_paths(session):
     from vixl.mcp_tools import build_server
 
     result = asyncio.run(
-        build_server(session).call_tool("vixl_reference", {"topic": "operations", "name": ["shape", "select", "pen"]})
+        call_tool(build_server(session), "vixl_reference", {"topic": "operations", "name": ["shape", "select", "pen"]})
     )
     text = str(result)
     assert '"path"' in text and '"nodes"' in text

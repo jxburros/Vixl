@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image
 import pypdf
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.checks import check_design
@@ -440,7 +441,7 @@ def test_workflow_links_action_over_mcp_and_rest(tmp_path):
     server = mcp_server(workspace=tmp_path)
 
     async def call(name, arguments):
-        result = await server.call_tool(name, arguments)
+        result = await call_tool(server, name, arguments)
         content = result[0] if isinstance(result, tuple) else result
         return json.loads("".join(getattr(item, "text", "") for item in content))
 

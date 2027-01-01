@@ -6,6 +6,7 @@ import json
 
 import pytest
 from PIL import Image
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.errors import VixlError
@@ -343,7 +344,7 @@ def test_an_agent_draws_places_and_exports_a_sheet_over_mcp(tmp_path):
 
     async def run():
         server = mcp_server(tmp_path / "hero.vixl")
-        await server.call_tool("vixl_apply", {"operations": [
+        await call_tool(server, "vixl_apply", {"operations": [
             {"type": "sprite-sheet", "cell": [8, 8], "rows": ["left", "right"], "columns": 2},
             {"type": "pixel-art", "name": "left-0", "cell": ["left", 0], "width": 8, "height": 8, "palette": PALETTE,
              "shading": False, "outline": False},
@@ -355,7 +356,7 @@ def test_an_agent_draws_places_and_exports_a_sheet_over_mcp(tmp_path):
             {"type": "import-image", "path": "portrait.png", "name": "portrait", "scale": 4, "sampling": "nearest"},
             {"type": "move", "target": "portrait", "cell": ["left", 1]},
         ]})
-        await server.call_tool("vixl_export", {"kind": "animation", "path": "hero.png", "format": "sheet",
+        await call_tool(server, "vixl_export", {"kind": "animation", "path": "hero.png", "format": "sheet",
                                                "options": {"scale": 2, "metadata": "aseprite"}})
 
     asyncio.run(run())

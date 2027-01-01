@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 import vixl
+from mcp_client import call_tool, input_schema
 from vixl import Project, VixlError
 from vixl.interfaces import Session, mcp_server
 
@@ -17,7 +18,7 @@ DEJAVU = Path(vixl.__file__).parent / "data" / "DejaVuSans.ttf"
 def call(server, name, arguments):
     async def run():
         try:
-            result = await server.call_tool(name, arguments)
+            result = await call_tool(server, name, arguments)
         except Exception as exc:  # FastMCP surfaces tool failures as ToolError
             return True, str(exc)
         content = result[0] if isinstance(result, tuple) else result
@@ -125,6 +126,6 @@ def test_mcp_batch_with_font_schema_and_errors(tmp_path):
         return {t.name: t for t in await server.list_tools()}
 
     inline = asyncio.run(tools())["vixl_apply"]
-    assert "vixl_reference('operations'" in json.dumps(inline.inputSchema)
+    assert "vixl_reference('operations'" in json.dumps(input_schema(inline))
     guide = call(server, "vixl_reference", {"topic": "batches"})[1]
     assert "registered font name" in json.loads(guide)["text"]

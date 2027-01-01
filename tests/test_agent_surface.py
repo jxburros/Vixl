@@ -8,6 +8,7 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
+from mcp_client import call_tool, connect, input_schema, mime_type
 
 from vixl import Project, briefs
 from vixl.capabilities import lookup, topics
@@ -20,7 +21,7 @@ TEXT = {"type": "text", "size": 40, "color": "black"}
 
 def contents(server, name, arguments):
     async def run():
-        result = await server.call_tool(name, arguments)
+        result = await call_tool(server, name, arguments)
         return result[0] if isinstance(result, tuple) else result
 
     return asyncio.run(run())
@@ -50,7 +51,7 @@ def test_apply_with_check_and_preview_matches_the_separate_calls(server, tmp_pat
     result = json.loads(content[0].text)
     assert result["success"] and result["document"] == "a.vixl"
     image = content[1]
-    assert image.mimeType == "image/png"
+    assert mime_type(image) == "image/png"
     separate = contents(server, "vixl_render", {"max_width": 512, "max_height": 512, "max_bytes": 524288})
     assert base64.b64decode(image.data) == base64.b64decode(separate[0].data)
 
@@ -103,7 +104,6 @@ def test_apply_preview_replays_without_applying_twice(server, tmp_path):
 def test_a_slow_apply_with_preview_becomes_a_job_whose_result_says_where_the_image_went(tmp_path, monkeypatch):
     import time
 
-    from mcp.shared.memory import create_connected_server_and_client_session
 
     from vixl.interfaces import Session
 
@@ -122,7 +122,7 @@ def test_a_slow_apply_with_preview_becomes_a_job_whose_result_says_where_the_ima
     server.vixl_runtime.session.create("a.vixl", 200, 100)
 
     async def main():
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with connect(server) as client:
             async def ask(name, **arguments):
                 result = await client.call_tool(name, arguments)
                 return json.loads(result.content[0].text)
@@ -192,10 +192,10 @@ def test_tool_list_is_seven_verb_tools(server):
 
     tools = {tool.name: tool for tool in asyncio.run(server.list_tools())}
     assert set(tools) == set(TOOLS)
-    render = tools["vixl_render"].inputSchema["properties"]["action"]["enum"]
+    render = input_schema(tools["vixl_render"])["properties"]["action"]["enum"]
     assert {"timeline", "timeline-inspect", "animation", "animation-inspect"} <= set(render)
-    assert {"design", "validate", "spacing", "spatial"} <= set(tools["vixl_check"].inputSchema["properties"]["action"]["enum"])
-    assert {"check", "preview"} <= set(tools["vixl_apply"].inputSchema["properties"])
+    assert {"design", "validate", "spacing", "spatial"} <= set(input_schema(tools["vixl_check"])["properties"]["action"]["enum"])
+    assert {"check", "preview"} <= set(input_schema(tools["vixl_apply"])["properties"])
 
 
 # #236, #185, #216, #256: the starting points

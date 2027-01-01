@@ -377,6 +377,7 @@ The server keeps documents loaded in one shared cache, but the **active document
 - A connection that has created, opened or addressed (with `document=`) **one** document that is still open uses it, whatever other connections have open.
 - A connection that has touched **two or more** documents it has not closed gets no default: a call without `document=` is refused before it does anything.
 - A connection that has chosen **none** gets the document the server was started with only while that is the only open document; with several open it is refused too.
+- A **stateless** HTTP client (MCP protocol 2026-07-28, offered with the 2.x SDK) has no connection to remember a document for, so every call after the one that created or opened it needs `document=`; without it the call fails with `document_required` (`ambiguous_document` when several are open), naming the open documents. Clients that use the `initialize` handshake, and every stdio client, keep their active document.
 
 ```json
 {"error": "ambiguous_document", "field": "document", "documents": ["infographic.vixl", "poster.vixl"],
@@ -668,7 +669,8 @@ vixl -p poster.vixl notes list
 vixl -p poster.vixl notes resolve NOTE_ID
 ```
 
-HTTP MCP uses the official SDK's Streamable HTTP transport. Stdio remains the default.
+HTTP MCP uses the official SDK's Streamable HTTP transport. Stdio remains the default. A session without any request
+for 24 hours is closed, and its active document with it (MCP SDK releases that support an idle timeout).
 HTTP and REST use `Authorization: Bearer TOKEN`, with `VIXL_API_TOKEN` (or `--token-env`)
 and reject remote binds without it; the token rules and failure throttle are those of [REST](#rest). Use a TLS
 reverse proxy (or `--tls-cert`/`--tls-key`) for remote access. OAuth discovery
@@ -784,7 +786,7 @@ and exports in another (`design/exports/poster.png`); both `create` and exports 
 
 ### MCP startup requirements
 
-Vixl needs the MCP Python SDK `>=1.21.1,<2`. Startup reports `missing_dependency` with the installed version when the SDK is incompatible; install it with `pip install 'mcp>=1.21.1,<2'`.
+Vixl runs on the MCP Python SDK 1.x or 2.x (`>=1.21.1,<3`). A fresh install gets 2.x; 1.x works the same, for an environment shared with a package that needs `mcp<2`. Tools, schemas and results do not depend on the version. Startup reports `missing_dependency` with the installed version when the SDK is incompatible; install it with `pip install 'mcp>=1.21.1,<3'`.
 
 MCP desktop capture is disabled by default. Start the server with `--allow-screen-capture` or `VIXL_ALLOW_SCREEN_CAPTURE=1` to enable it for that server; this grants connected agents access to the interactive desktop. Capture output paths are relative to the workspace. The Python `mcp_server` and `build_server` functions accept `allow_screen_capture=True` (or `False` to override the environment).
 

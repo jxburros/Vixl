@@ -6,6 +6,7 @@ import json
 import numpy as np
 import pytest
 from PIL import Image
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.interfaces import mcp_server
@@ -14,7 +15,7 @@ from vixl.interfaces import mcp_server
 def call(server, name, arguments):
     async def run():
         try:
-            result = await server.call_tool(name, arguments)
+            result = await call_tool(server, name, arguments)
         except Exception as exc:  # FastMCP surfaces tool failures as ToolError
             return True, str(exc)
         content = result[0] if isinstance(result, tuple) else result

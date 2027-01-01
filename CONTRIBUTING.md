@@ -65,11 +65,12 @@ claimed twice (`tests/test_registry.py`). Then classify the type in `targets.py`
 
 ## Private SDK attributes
 
-Reach past the public API of the MCP SDK (FastMCP) only through `src/vixl/sdk_compat.py`, which turns a missing
-attribute into a `missing_dependency` error naming the tested range; `tests/test_mcp_surface.py` fails on a private
-access anywhere else. The REST service does not touch Starlette internals: a request body is buffered and replayed by
+Vixl runs on the 1.x and the 2.x line of the MCP SDK. Import the SDK, and reach past its public API, only through
+`src/vixl/sdk_compat.py`, which hides the differences and turns a missing attribute into a `missing_dependency` error
+naming the tested range; `tests/test_mcp_surface.py` fails on an import or a private access anywhere else. Tests use
+`tests/mcp_client.py` for the same reason (`connect`, `call_tool`, `is_error`). The REST service does not touch Starlette internals: a request body is buffered and replayed by
 the `BodyLimit` ASGI middleware. The `minimum-versions` CI job runs the suite at the lowest and the highest versions
-the pins allow, and runs weekly as well.
+the pins allow, and with the newest 1.x and the first 2.x MCP SDK; it runs weekly as well.
 
 ## Hashes and broad exceptions
 

@@ -7,6 +7,7 @@ import sys
 
 from PIL import Image
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project, VixlError
 from vixl.interfaces import Session
@@ -86,7 +87,7 @@ def test_mcp_export_file_writes_rgb_png_for_opaque_documents(tmp_path):
     server = build_server(session)
 
     def call(**arguments):
-        return asyncio.run(server.call_tool("vixl_export", arguments))
+        return asyncio.run(call_tool(server, "vixl_export", arguments))
 
     call(path="icon.png", document="icon.vixl")
     call(path="sticker.png", document="sticker.vixl")

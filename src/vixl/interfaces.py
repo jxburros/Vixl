@@ -9,13 +9,13 @@ import threading
 from threading import RLock
 from weakref import WeakKeyDictionary
 
-from .calls import current_client, note_document
+from .calls import client_lasts, current_client, note_document
 from .fileio import file_lock
 
 from .errors import VixlError, require
 from .io_policy import service_check  # noqa: F401 - moved to io_policy; importable from here for one release
 from .model import Limits
-from . import __version__
+from . import __version__, sdk_compat
 from .project import Project
 from .validation import validate
 
@@ -73,7 +73,9 @@ class Session:
     connection, and the protocol carries nothing that tells them apart. So an MCP call without
     ``document`` is refused (``ambiguous_document``) once its client has created, opened or
     addressed more than one document that is still open, or when it never chose one and several
-    are open; a call can then only act on a document its caller named."""
+    are open; a call can then only act on a document its caller named. Stateless MCP over HTTP (protocol
+    2026-07-28) has no connection to remember anything for: each call names its document
+    (``document_required``), and dry-run proposals are shared like those outside MCP."""
 
     MAX_OPEN = 8
 
@@ -91,7 +93,7 @@ class Session:
         self._client_paths = WeakKeyDictionary()
         self._client_seen = WeakKeyDictionary()  # Client -> documents it created, opened or named, by recency.
         # Dry-run proposals a client may commit by ID (``apply_reviewed(proposal=...)``): the newest PROPOSALS per
-        # client, and one shared list outside MCP.
+        # client, and one shared list outside MCP and for stateless MCP requests.
         self._client_proposals = WeakKeyDictionary()
         self._proposals = OrderedDict()
         self.documents = {}
@@ -145,6 +147,15 @@ class Session:
                 self._ambiguous(own, mine)
             if client not in self._client_paths and len(everyone := self._open_paths()) > 1:
                 self._ambiguous(None, everyone)
+        if self.path is None and not client_lasts():
+            names = [self.relative(path) for path in self._open_paths()]
+            raise VixlError(
+                "document_required",
+                "This MCP connection is stateless, so no document stays active between calls; pass document= with the "
+                ".vixl path",
+                field="document",
+                **({"documents": names, "suggestions": [f"document={name!r}" for name in names]} if names else {}),
+            )
         require(self.path is not None, "Create or open a document first", "no_project")
         return self.path
 
@@ -431,7 +442,7 @@ class Session:
 
     def _proposal_store(self):
         client = current_client()
-        if client is None:
+        if client is None or not client_lasts():
             return self._proposals
         return self._client_proposals.setdefault(client, OrderedDict())
 
@@ -1405,7 +1416,7 @@ def mcp_server(path=None, limits=None, *, workspace=None, planner=False, tools="
     try:
         from .mcp_tools import build_server, check_sdk
         check_sdk()
-        import mcp.server.fastmcp  # noqa: F401
+        sdk_compat.server_class()
     except ImportError as exc:
         raise VixlError("missing_dependency", "The mcp package is missing; reinstall vixl-engine") from exc
 
@@ -1444,16 +1455,14 @@ def mcp_http_app(server, *, token=None, max_body_bytes=None):
     from starlette.middleware.base import BaseHTTPMiddleware
     from starlette.middleware.trustedhost import TrustedHostMiddleware
     from starlette.responses import JSONResponse
-    from mcp.server.transport_security import TransportSecuritySettings
 
     require_token(token)
     failures = Failures()
-    # Our guard handles both public, token-protected hosts and loopback DNS rebinding.
-    server.settings.transport_security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
-    app = server.streamable_http_app()
     if max_body_bytes is None:
         runtime = getattr(server, "vixl_runtime", None)
         max_body_bytes = mcp_body_limit(runtime.session.limits if runtime is not None else Limits())
+    # Our guard handles both public, token-protected hosts and loopback DNS rebinding.
+    app = sdk_compat.streamable_http_app(server, max_body_bytes)
 
     async def guard(request, call_next):
         if token:

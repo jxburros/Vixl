@@ -5,6 +5,7 @@ import asyncio
 import json
 
 import pytest
+from mcp_client import connect
 
 from vixl import Project, profiling
 from vixl.cli import main
@@ -68,7 +69,6 @@ def test_a_cli_result_that_is_not_json_reports_the_profile_on_stderr(monkeypatch
 
 
 def test_mcp_results_carry_the_profile(monkeypatch, tmp_path):
-    from mcp.shared.memory import create_connected_server_and_client_session
 
     from vixl.interfaces import mcp_server
 
@@ -77,7 +77,7 @@ def test_mcp_results_carry_the_profile(monkeypatch, tmp_path):
     server = mcp_server(workspace=tmp_path)
 
     async def scenario():
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with connect(server) as client:
             await client.call_tool("vixl_document", {"action": "open", "path": "doc.vixl"})
             checked = await client.call_tool("vixl_check", {"checks": ["overlap"]})
             preview = await client.call_tool("vixl_render", {"max_width": 200, "max_height": 200})

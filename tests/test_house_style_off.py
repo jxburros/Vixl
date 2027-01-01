@@ -6,6 +6,7 @@ import base64
 import json
 
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project, VixlError, house_style
 from vixl.compose import compose
@@ -17,7 +18,7 @@ ROLLED = ("pairing", "layout", "layout_seed", "style", "container", "tier", "mar
 
 
 def mcp(server, name, arguments):
-    result = asyncio.run(server.call_tool(name, arguments))
+    result = asyncio.run(call_tool(server, name, arguments))
     content = result[0] if isinstance(result, tuple) else result
     return json.loads("".join(getattr(item, "text", "") for item in content))
 

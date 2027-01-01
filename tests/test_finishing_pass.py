@@ -6,6 +6,7 @@ import asyncio
 import json
 import re
 from pathlib import Path
+from mcp_client import call_tool
 
 from vixl import briefs
 from vixl.capabilities import lookup
@@ -18,7 +19,7 @@ CHECKLIST = ("one focal point", "accent colour is used once or twice", "no dead 
 
 
 def call(server, name, arguments):
-    result = asyncio.run(server.call_tool(name, arguments))
+    result = asyncio.run(call_tool(server, name, arguments))
     content = result[0] if isinstance(result, tuple) else result
     return json.loads(content[0].text)
 

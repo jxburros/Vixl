@@ -171,11 +171,13 @@ def check_sdk():
     try:
         installed = version("mcp")
     except PackageNotFoundError as exc:
-        raise VixlError("missing_dependency", "Vixl needs the mcp SDK 1.x: pip install 'mcp>=1.21.1,<2'") from exc
+        raise VixlError("missing_dependency",
+                        f"Vixl needs the mcp SDK 1.x or 2.x: pip install '{sdk_compat.TESTED}'") from exc
     # Releases before 1.21.1 import a helper that current pydantic no longer has.
     parts = ([int(part) for part in re.findall(r"\d+", installed)[:3]] + [0, 0, 0])[:3]
-    require(parts[0] == 1 and parts[1:] >= [21, 1],
-            f"Vixl needs the mcp SDK >=1.21.1,<2 (found {installed}): pip install 'mcp>=1.21.1,<2'",
+    require([1, 21, 1] <= parts < [3],
+            f"Vixl needs the mcp SDK {sdk_compat.TESTED.removeprefix('mcp')} (found {installed}): "
+            f"pip install '{sdk_compat.TESTED}'",
             "missing_dependency")
 
 
@@ -192,19 +194,18 @@ ExportKind = Literal["file", "batch", "animation", "timeline", "audio", "icons",
 
 
 def build_server(session, *, planner=False, tools="default", allow_screen_capture=None):
-    """Create the FastMCP server. ``tools='default'`` serves the seven design tools; ``tools='ai'`` serves the
+    """Create the MCP server. ``tools='default'`` serves the seven design tools; ``tools='ai'`` serves the
     provider-backed tools plus the shared document, render and job tools. ``planner`` adds the provider-backed
     planning tool to the AI server."""
     check_sdk()
     if allow_screen_capture is None:
         allow_screen_capture = os.environ.get("VIXL_ALLOW_SCREEN_CAPTURE", "").strip().lower() in ("1", "true", "yes", "on")
-    from mcp.server.fastmcp import FastMCP
-    from mcp.server.fastmcp.exceptions import ToolError
 
     from .mcp_actions import ACTIONS, Context, describe, export_kind, invoke, merged, schema_version, versioned
 
     require(tools in ("default", "ai"), "tools must be default or ai", field="tools")
-    server = FastMCP("Vixl AI" if tools == "ai" else "Vixl", instructions=AI_INSTRUCTIONS if tools == "ai" else INSTRUCTIONS)
+    ToolError = sdk_compat.tool_error()
+    server = sdk_compat.server_class()("Vixl AI" if tools == "ai" else "Vixl", instructions=AI_INSTRUCTIONS if tools == "ai" else INSTRUCTIONS)
 
     def selected(name):
         if name in SHARED_TOOLS:
@@ -236,6 +237,9 @@ def build_server(session, *, planner=False, tools="default", allow_screen_captur
 
             if isinstance(exc.__cause__, ValidationError):
                 raise ToolError(compact_json(argument_error(name, exc.__cause__))) from exc
+            crash = sdk_compat.crash_message(name, exc)
+            if crash is not None:
+                raise ToolError(crash) from exc.__cause__
             raise
 
     manager.call_tool = call_tool
@@ -605,7 +609,7 @@ def surface(tools="default"):
         server = build_server(Session(workspace=Path(workspace)), tools=tools)
         listed = asyncio.run(server.list_tools())
         instructions = sdk_compat.instructions(server)
-    sizes = {tool.name: len(compact_json(tool.model_dump(exclude_none=True))) for tool in listed}
+    sizes = {tool.name: len(compact_json(sdk_compat.wire(tool))) for tool in listed}
     total = sum(sizes.values())
     return {"tools": dict(sorted(sizes.items())), "total_chars": total, "total_tokens": round(total / 4),
             "instructions_chars": len(instructions), "instructions_tokens": round(len(instructions) / 4)}

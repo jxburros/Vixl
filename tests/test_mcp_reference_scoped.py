@@ -5,6 +5,7 @@ import asyncio
 import json
 
 import pytest
+from mcp_client import call_tool
 
 from vixl import __version__
 from vixl.hashing import content_hash
@@ -21,7 +22,7 @@ def reference(tmp_path):
     def call(**arguments):
         async def run():
             try:
-                result = await server.call_tool("vixl_reference", arguments)
+                result = await call_tool(server, "vixl_reference", arguments)
             except Exception as exc:  # FastMCP surfaces tool failures as ToolError
                 text = str(exc)
                 return json.loads(text[text.index("{"):])

@@ -11,6 +11,7 @@ import jsonschema
 import numpy as np
 from PIL import Image
 import pytest
+from mcp_client import call_tool, input_schema, is_error
 
 from vixl import Project, VixlError
 from vixl.interfaces import Session, mcp_server
@@ -22,20 +23,20 @@ def test_tools_list_is_lean_and_operations_are_checked_when_applied(tmp_path):
     async def run():
         server = mcp_server(workspace=tmp_path)
         tools = {t.name: t for t in await server.list_tools()}
-        schema = tools["vixl_apply"].inputSchema
+        schema = input_schema(tools["vixl_apply"])
         jsonschema.Draft202012Validator.check_schema(schema)
         jsonschema.validate({"operations": [{"type": "text", "text": "title"}, {"type": "hide"}]}, schema)
         with pytest.raises(jsonschema.ValidationError):
             jsonschema.validate({"operations": [{"text": "no type"}]}, schema)
         assert not any(name.startswith("vixl_ai") for name in tools)
         ai = {t.name: t for t in await mcp_server(workspace=tmp_path, tools="ai").list_tools()}
-        assert "args" not in ai["vixl_ai_generate"].inputSchema["properties"]
-        assert ai["vixl_ai_generate"].inputSchema["properties"]["seed"]["type"] == "integer"
-        await server.call_tool("vixl_document", {"action": "create", "path": "a.vixl", "width": 16, "height": 16})
+        assert "args" not in input_schema(ai["vixl_ai_generate"])["properties"]
+        assert input_schema(ai["vixl_ai_generate"])["properties"]["seed"]["type"] == "integer"
+        await call_tool(server, "vixl_document", {"action": "create", "path": "a.vixl", "width": 16, "height": 16})
         for invalid, kind in (({"type": "made-up"}, None), ({"type": "opacity", "value": 3}, "opacity"),
                               ({"type": "mask", "action": "import"}, "mask")):
             with pytest.raises(Exception) as caught:
-                await server.call_tool("vixl_apply", {"operations": [invalid]})
+                await call_tool(server, "vixl_apply", {"operations": [invalid]})
             error = json.loads(str(caught.value)[str(caught.value).index("{"):])
             if kind:  # Range and service-policy refusals do not need the full operation schema.
                 assert "schema" not in error
@@ -190,7 +191,7 @@ def test_typed_ai_preserves_arguments_and_undo(tmp_path, monkeypatch):
     server = __import__("vixl.mcp_tools", fromlist=["build_server"]).build_server(session, tools="ai")
 
     async def call(tool_name, **arguments):
-        return await server.call_tool(tool_name, arguments)
+        return await call_tool(server, tool_name, arguments)
 
     asyncio.run(call("vixl_ai_generate", prompt="literal --seed 99", seed=7, name="--logo"))
     assert backend.requests[-1][1]["prompt"] == "literal --seed 99"
@@ -223,7 +224,7 @@ def test_real_mcp_empty_workspace_to_export(tmp_path):
 
                 async def call(tool_name, **args):
                     result = await client.call_tool(tool_name, args)
-                    assert not result.isError, result
+                    assert not is_error(result), result
                     return result
 
                 await call("vixl_document", action="list")
@@ -242,10 +243,10 @@ def test_real_mcp_empty_workspace_to_export(tmp_path):
                 await call("vixl_document", action="open", path="a.vixl")
                 failed = await client.call_tool("vixl_apply", {"document": "a.vixl", "operations": [
                     {"type": "import-image", "path": "../outside.png"}]})
-                assert failed.isError and "ambiguous_document" not in failed.content[0].text
+                assert is_error(failed) and "ambiguous_document" not in failed.content[0].text
                 # Two documents open on one connection: a call must name its document.
                 ambiguous = await client.call_tool("vixl_document", {"target": "photo"})
-                assert ambiguous.isError and "ambiguous_document" in ambiguous.content[0].text
+                assert is_error(ambiguous) and "ambiguous_document" in ambiguous.content[0].text
                 await call("vixl_document", target="photo", document="a.vixl")
 
     asyncio.run(run())
@@ -299,10 +300,10 @@ def test_mcp_splits_into_design_and_ai_servers(tmp_path, monkeypatch):
     core_session, ai_session = Session(workspace=tmp_path), Session(workspace=tmp_path)
     core_server = build_server(core_session)
     ai_server = build_server(ai_session, tools="ai")
-    asyncio.run(core_server.call_tool("vixl_document", {"action": "create", "path": "a.vixl", "width": 16, "height": 16}))
-    asyncio.run(ai_server.call_tool("vixl_ai_generate", {"prompt": "a sun", "name": "sun", "document": "a.vixl"}))
+    asyncio.run(call_tool(core_server, "vixl_document", {"action": "create", "path": "a.vixl", "width": 16, "height": 16}))
+    asyncio.run(call_tool(ai_server, "vixl_ai_generate", {"prompt": "a sun", "name": "sun", "document": "a.vixl"}))
     assert [layer["name"] for layer in core_session.inspect()["layers"]] == ["sun"]
-    asyncio.run(core_server.call_tool("vixl_apply", {"operations": [{"type": "hide", "target": "sun"}]}))
+    asyncio.run(call_tool(core_server, "vixl_apply", {"operations": [{"type": "hide", "target": "sun"}]}))
     ai_session.open("a.vixl")
     assert not ai_session.inspect()["layers"][0]["visible"]
 
@@ -321,13 +322,13 @@ def test_import_document_step_routes_figma_sources_with_their_options(tmp_path, 
     session = Session(workspace=tmp_path)
     session.create("a.vixl", 16, 16)
     server = build_server(session)
-    asyncio.run(server.call_tool("vixl_apply", {"operations": [{
+    asyncio.run(call_tool(server, "vixl_apply", {"operations": [{
         "type": "import-document", "source": "https://www.figma.com/design/KEY/name", "node_id": "1-2",
         "page": "Cover", "rasterize_unsupported": True}]}))
     assert seen == [("https://www.figma.com/design/KEY/name", "figma", "Cover",
                      {"node_id": "1-2", "rasterize_unsupported": True})]
     with pytest.raises(Exception, match="Figma import options"):
-        asyncio.run(server.call_tool("vixl_apply", {"operations": [{
+        asyncio.run(call_tool(server, "vixl_apply", {"operations": [{
             "type": "import-document", "path": "a.svg", "node_id": "1:2"}]}))
 
 
@@ -341,7 +342,7 @@ def test_import_document_step_imports_exported_figma_json_offline(tmp_path):
     session = Session(workspace=tmp_path)
     session.create("a.vixl", 16, 16)
     server = build_server(session)
-    asyncio.run(server.call_tool("vixl_apply", {"operations": [{"type": "import-document", "path": "poster.json"}]}))
+    asyncio.run(call_tool(server, "vixl_apply", {"operations": [{"type": "import-document", "path": "poster.json"}]}))
     layers = session.inspect()["layers"]
     assert any(layer["type"] == "text" for layer in layers)
     assert len(layers) > 1

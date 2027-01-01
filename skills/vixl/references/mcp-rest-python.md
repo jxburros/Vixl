@@ -37,7 +37,8 @@ one stdio server share its one client session, so pass `document=` on every call
 created, opened or addressed more than one document it has not closed (or has chosen none while several
 are open), a call without `document=` is refused (`ambiguous_document`, listing them under `documents`);
 with one open it keeps working. Start the server with `--require-document` (or `VIXL_REQUIRE_DOCUMENT=1`)
-to make `document=` mandatory (`document_required`).
+to make `document=` mandatory (`document_required`). A stateless HTTP client (MCP protocol 2026-07-28) has no
+active document: pass `document=` on every call after create or open.
 All paths are server-local and relative to (or absolute inside) the workspace; escaping paths and
 symlinks out are rejected; `vixl_document(action='create')` (also with a template) and exports create missing
 directories inside the workspace. A local (stdio) server returns the absolute `workspace` from `create`, `open` and

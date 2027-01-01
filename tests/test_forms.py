@@ -3,6 +3,7 @@ import zipfile
 
 import numpy as np
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.commands import compile_command
@@ -447,7 +448,7 @@ def test_form_fill_combine_true_over_mcp(tmp_path):
     server = build_server(Session(workspace=tmp_path))
 
     async def call(tool, **arguments):
-        result = await server.call_tool(tool, arguments)
+        result = await call_tool(server, tool, arguments)
         content = result[0] if isinstance(result, tuple) else result
         return json.loads(content[0].text)
 

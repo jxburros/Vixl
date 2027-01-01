@@ -10,6 +10,7 @@ import zlib
 
 import pytest
 from PIL import Image
+from mcp_client import call_tool
 
 from vixl import Project, VixlError
 from vixl import export_checks
@@ -315,12 +316,12 @@ def test_mcp_export_and_batch_return_export_check(tmp_path):
     result = export_file(session, "post.jpg", document="post.vixl", spec="instagram-feed")
     assert result["export_check"]["passed"] and result["export_check"]["path"] == "post.jpg"
     assert result["outcome"]["validation"] == "passed" and result["outcome"]["review"] == "required"
-    answer = asyncio.run(build_server(session).call_tool(
+    answer = asyncio.run(call_tool(build_server(session),
         "vixl_export", {"path": "big.png", "document": "post.vixl", "options": {"spec": {"max_bytes": 10}}}))
     payload = json.loads(answer[0].text) if isinstance(answer, list) else json.loads(answer[0][0].text)
     assert payload["export_check"]["passed"] is False
     assert payload["outcome"]["state"] == "validation_failed"
-    batch = asyncio.run(build_server(session).call_tool("vixl_export", {"document": "post.vixl", "options": {
+    batch = asyncio.run(call_tool(build_server(session), "vixl_export", {"document": "post.vixl", "options": {
         "targets": [{"path": "one.png", "check": True}, {"path": "two.webp", "spec": "instagram-feed"}]}}))
     payload = json.loads(batch[0].text) if isinstance(batch, list) else json.loads(batch[0][0].text)
     first, second = payload["results"]

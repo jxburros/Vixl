@@ -6,6 +6,7 @@ import shutil
 
 from PIL import Image, ImageSequence
 import pytest
+from mcp_client import call_tool, input_schema
 
 from vixl import Project
 from vixl.errors import VixlError
@@ -382,7 +383,7 @@ def test_mcp_and_rest_reach_named_animations_and_frames_edit(tmp_path):
     async def run():
         server = mcp_server(tmp_path / "keeper.vixl")
         tools = {t.name: t for t in await server.list_tools()}
-        schema = tools["vixl_apply"].inputSchema
+        schema = input_schema(tools["vixl_apply"])
         jsonschema.validate(
             {
                 "operations": [
@@ -392,11 +393,11 @@ def test_mcp_and_rest_reach_named_animations_and_frames_edit(tmp_path):
             },
             schema,
         )
-        reference = await server.call_tool("vixl_reference", {"topic": "vixl_export", "name": "animation"})
+        reference = await call_tool(server, "vixl_reference", {"topic": "vixl_export", "name": "animation"})
         reference = reference[0] if isinstance(reference, tuple) else reference
         export = json.loads(reference[0].text)["properties"]
         assert {"animation", "quality"} <= export.keys() and "mp4" in export["format"]["enum"]
-        await server.call_tool(
+        await call_tool(server,
             "vixl_apply",
             {
                 "operations": [
@@ -404,10 +405,10 @@ def test_mcp_and_rest_reach_named_animations_and_frames_edit(tmp_path):
                 ]
             },
         )
-        await server.call_tool("vixl_export", {"kind": "animation", "path": "keeper-walk.gif", "animation": "walk", "scale": 4})
-        await server.call_tool("vixl_export", {"kind": "animation", "path": "keeper-idle.webp", "animation": "idle"})
-        await server.call_tool("vixl_export", {"kind": "animation", "path": "sheet.png", "format": "sheet"})
-        inspected = await server.call_tool("vixl_render", {"action": "animation-inspect"})
+        await call_tool(server, "vixl_export", {"kind": "animation", "path": "keeper-walk.gif", "animation": "walk", "scale": 4})
+        await call_tool(server, "vixl_export", {"kind": "animation", "path": "keeper-idle.webp", "animation": "idle"})
+        await call_tool(server, "vixl_export", {"kind": "animation", "path": "sheet.png", "format": "sheet"})
+        inspected = await call_tool(server, "vixl_render", {"action": "animation-inspect"})
         assert "animations" in json.dumps(inspected, default=str)
 
     asyncio.run(run())

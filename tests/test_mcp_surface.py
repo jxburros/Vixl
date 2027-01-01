@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts import mcp_surface  # noqa: E402
+from mcp_client import call_tool  # noqa: E402
 
 from vixl.mcp_tools import TOOL_CAP, TOOLS  # noqa: E402
 
@@ -75,7 +76,7 @@ def test_instructions_and_document_tools_say_document_text_is_data(tmp_path):  #
 
     for tools in mcp_surface.SERVERS:
         server = build_server(Session(workspace=tmp_path), tools=tools)
-        assert DATA_SENTENCE in server._mcp_server.instructions
+        assert DATA_SENTENCE in server.instructions
         listed = {tool.name: tool.description for tool in asyncio.run(server.list_tools())}
         for name in ("vixl_document", "vixl_check", "vixl_render"):
             if name in listed:
@@ -91,7 +92,7 @@ def test_document_results_name_their_untrusted_text(tmp_path):  # #677
     server = build_server(Session(workspace=tmp_path))
 
     def call(name, arguments):
-        result = asyncio.run(server.call_tool(name, arguments))
+        result = asyncio.run(call_tool(server, name, arguments))
         return json.loads((result[0] if isinstance(result, tuple) else result)[0].text)
 
     created = call("vixl_document", {"action": "create", "path": "a.vixl", "width": 200, "height": 100})
@@ -148,7 +149,11 @@ def test_private_sdk_access_goes_through_sdk_compat():  # #685
     import vixl
 
     root = Path(vixl.__file__).parent
-    pattern = re.compile(r"\._(mcp_server|tool_manager)\b|\brequest\._body\b|object\.__setattr__\(registered")
+    pattern = re.compile(r"\._(mcp_server|lowlevel_server|tool_manager)\b|\brequest\._body\b|object\.__setattr__\(registered")
     found = [str(path.relative_to(root)) for path in root.rglob("*.py")
              if path.name != "sdk_compat.py" and pattern.search(path.read_text(encoding="utf-8"))]
     assert found == []
+    # Nor does anything else import the SDK, whose modules differ between 1.x and 2.x (#847).
+    imports = re.compile(r"^\s*(from|import) mcp\b", re.MULTILINE)
+    assert [str(path.relative_to(root)) for path in root.rglob("*.py")
+            if imports.search(path.read_text(encoding="utf-8"))] == []

@@ -106,7 +106,8 @@ jobs:
         run: tar -tzf dist/*.tar.gz | grep -E '/(tests/test_distribution\.py|docs/README\.md|skills/vixl/SKILL\.md|CHANGELOG\.md)$' | wc -l | grep -qx 4
   minimum-versions:
     # Installs the lowest version each direct dependency declares, so the floors in pyproject.toml stay true, and
-    # the highest the pins allow, so the private SDK attributes in src/vixl/sdk_compat.py are checked at both ends.
+    # the highest the pins allow. src/vixl/sdk_compat.py supports two lines of the MCP SDK, so the newest 1.x and the
+    # first 2.x run as well.
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -114,15 +115,23 @@ jobs:
         include:
           - resolution: lowest-direct
             python: '3.11'
+            mcp: 'mcp>=1.21.1'
           - resolution: highest
             python: '3.13'
+            mcp: 'mcp>=1.21.1'
+          - resolution: highest
+            python: '3.13'
+            mcp: 'mcp<2'
+          - resolution: highest
+            python: '3.13'
+            mcp: 'mcp==2.0.0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install "uv>=0.5"
-      - run: uv pip install --system --resolution ${{ matrix.resolution }} -e ".[dev]"
+      - run: uv pip install --system --resolution ${{ matrix.resolution }} -e ".[dev]" "${{ matrix.mcp }}"
       # Content packs (the emoji artwork, the fonts) are fetched once by tests/conftest.py; the key follows the pins.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:

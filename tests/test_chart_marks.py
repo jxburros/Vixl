@@ -5,6 +5,7 @@ import json
 import zipfile
 
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.commands import compile_command
@@ -384,7 +385,7 @@ def test_the_mcp_tools_take_mark_addresses_and_chart_emphasis(tmp_path):
     def call(name, arguments):
         async def run():
             try:
-                result = await server.call_tool(name, arguments)
+                result = await call_tool(server, name, arguments)
             except Exception as exc:  # FastMCP surfaces tool failures as ToolError
                 return True, str(exc)
             content = result[0] if isinstance(result, tuple) else result

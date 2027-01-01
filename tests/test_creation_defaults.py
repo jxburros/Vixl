@@ -7,6 +7,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project, VixlError
 from vixl import creation, typefaces
@@ -16,7 +17,7 @@ from vixl.typefaces import get_pairing, roll, slug
 
 
 def mcp(server, name, arguments):
-    result = asyncio.run(server.call_tool(name, arguments))
+    result = asyncio.run(call_tool(server, name, arguments))
     content = result[0] if isinstance(result, tuple) else result
     return json.loads("".join(getattr(item, "text", "") for item in content))
 

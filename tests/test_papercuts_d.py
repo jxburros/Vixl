@@ -3,8 +3,8 @@
 import asyncio
 import json
 
-from mcp.shared.memory import create_connected_server_and_client_session
 import pytest
+from mcp_client import connect, is_error
 
 from vixl import Project, VixlError
 from vixl.interfaces import mcp_server
@@ -57,8 +57,8 @@ def test_document_create_applies_a_font_pairing(tmp_path, monkeypatch):  # #248
     server = mcp_server(workspace=tmp_path)
 
     async def scenario():
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
-            made = await client.call_tool("vixl_document", {"action": "create", 
+        async with connect(server) as client:
+            made = await client.call_tool("vixl_document", {"action": "create",
                 "path": "a.vixl", "width": 64, "height": 64, "font_pairing": "editorial"})
             return json.loads(made.content[0].text)
 
@@ -175,11 +175,11 @@ def test_operations_path_over_mcp_json_and_jsonl(tmp_path):  # #184
     (tmp_path / "bad.jsonl").write_text('{"type": "solid", "name": "x"}\n{oops\n')
 
     async def scenario():
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with connect(server) as client:
             async def call(**args):
                 result = await client.call_tool("vixl_apply", args)
                 text = "".join(c.text for c in result.content)
-                return (True, text) if result.isError else json.loads(text)
+                return (True, text) if is_error(result) else json.loads(text)
 
             await client.call_tool("vixl_document", {"action": "create", "path": "a.vixl", "width": 64, "height": 64})
             assert (await call(operations_path="ops.json"))["success"]

@@ -209,6 +209,8 @@ Each release gets a `CHANGELOG.md` section, written as an edit pass over the ent
 
 ### Dependencies
 
+- `mcp` is accepted from 1.21.1 up to 3 (`src/vixl/sdk_compat.py` covers both lines). The `minimum-versions` CI job
+  also installs the newest 1.x and 2.0.0, which the lowest and highest resolutions skip.
 - `pydantic` is declared (`>=2.11,<3`): the MCP modules import it directly. The floor is what `mcp>=1.21.1` itself
   requires (2.12 on Python 3.14); the `minimum-versions` CI job installs the lowest declared versions to keep every
   floor true.

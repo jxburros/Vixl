@@ -2,6 +2,7 @@
 clumped scatter as review findings, on by default and failing the final profile unless waived."""
 
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.checks import CHECKS
@@ -203,7 +204,7 @@ def test_check_command_line_and_mcp_select_the_family(tmp_path):
 
     async def call():
         server = build_server(Session(workspace=tmp_path))
-        result = await server.call_tool("vixl_check", {"checks": ["composition"], "document": "a.vixl"})
+        result = await call_tool(server, "vixl_check", {"checks": ["composition"], "document": "a.vixl"})
         content = result[0] if isinstance(result, tuple) else result
         return json.loads(content[0].text)
 

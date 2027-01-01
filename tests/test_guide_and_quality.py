@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project, VixlError
 from vixl import briefs
@@ -112,7 +113,7 @@ def test_mcp_exposes_the_guide_and_the_start_here_instructions(tmp_path):
     assert text.index("vixl_document") < text.index("vixl_apply") < text.index("vixl_render") < text.index("vixl_export")
 
     async def call(tool, **arguments):
-        result = await server.call_tool(tool, arguments)
+        result = await call_tool(server, tool, arguments)
         content = result[0] if isinstance(result, tuple) else result
         return json.loads(content[0].text)
 

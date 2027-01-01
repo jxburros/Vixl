@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from mcp_client import call_tool
 
 from vixl import briefs
 from vixl.checks import CHECKS
@@ -27,7 +28,7 @@ def call(tmp_path):
 
     def run(tool, **arguments):
         async def go():
-            result = await server.call_tool(tool, arguments)
+            result = await call_tool(server, tool, arguments)
             content = result[0] if isinstance(result, tuple) else result
             return json.loads(next(item.text for item in content if getattr(item, "text", None)))
 

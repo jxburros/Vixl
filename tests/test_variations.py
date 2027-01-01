@@ -5,6 +5,7 @@ import json
 
 import pytest
 from PIL import Image
+from mcp_client import call_tool
 
 from vixl import Project, workflows
 from vixl.errors import VixlError
@@ -86,7 +87,7 @@ def test_a_tile_is_reapplied_with_its_seed(space):
     server = mcp_server(workspace=space)
 
     def call(name, arguments):
-        content = asyncio.run(server.call_tool(name, arguments))
+        content = asyncio.run(call_tool(server, name, arguments))
         content = content[0] if isinstance(content, tuple) else content
         return content
 

@@ -299,8 +299,11 @@ class Tools:
         self.images = 0  # image blocks the tools sent back (each is about 300 tokens at 512 px)
 
     def definitions(self):
+        from vixl.sdk_compat import wire
+
         tools = self.loop.run_until_complete(self.server.list_tools())
-        return [{"name": t.name, "description": t.description or "", "input_schema": t.inputSchema} for t in tools]
+        return [{"name": t["name"], "description": t.get("description", ""), "input_schema": t["inputSchema"]}
+                for t in map(wire, tools)]
 
     def call(self, name, arguments):
         """Return (is_error, blocks) where blocks are Anthropic-style text/image content blocks."""
@@ -315,16 +318,16 @@ class Tools:
             text = str(exc)
             self.result_chars += len(text)
             return True, [{"type": "text", "text": text}]
-        content = result[0] if isinstance(result, tuple) else result
+        from vixl.sdk_compat import result_content, wire
+
         blocks = []
-        for item in content:
-            if getattr(item, "type", None) == "image":
+        for item in map(wire, result_content(result)):
+            if item.get("type") == "image":
                 self.images += 1
-                blocks.append(
-                    {"type": "image", "source": {"type": "base64", "media_type": item.mimeType, "data": item.data}}
-                )
+                blocks.append({"type": "image", "source": {"type": "base64", "media_type": item["mimeType"],
+                                                           "data": item["data"]}})
             else:
-                text = getattr(item, "text", "")
+                text = item.get("text", "")
                 self.result_chars += len(text)
                 blocks.append({"type": "text", "text": text})
         return False, blocks or [{"type": "text", "text": "(no output)"}]

@@ -8,6 +8,7 @@ import sys
 
 import numpy as np
 import pytest
+from mcp_client import call_tool
 
 from vixl import Project
 from vixl.plugins.diagrams import diagram_layout as L
@@ -593,7 +594,7 @@ def test_mcp_tools_apply_describe_and_check_diagrams(tmp_path):
 
     def call(name, arguments):
         async def run():
-            result = await server.call_tool(name, arguments)
+            result = await call_tool(server, name, arguments)
             content = result[0] if isinstance(result, tuple) else result
             return json.loads("".join(getattr(item, "text", "") for item in content))
 
@@ -611,7 +612,7 @@ def test_mcp_tools_apply_describe_and_check_diagrams(tmp_path):
 
     async def font_file():  # services take a registered font name or a role, never a font file
         try:
-            await server.call_tool("vixl_apply", {"operations": [{"type": "diagram", "name": "x", "nodes": ["A"], "font": "some.ttf"}]})
+            await call_tool(server, "vixl_apply", {"operations": [{"type": "diagram", "name": "x", "nodes": ["A"], "font": "some.ttf"}]})
         except Exception as exc:  # noqa: BLE001
             return str(exc)
 

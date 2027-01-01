@@ -5,6 +5,7 @@ import zipfile
 from PIL import Image
 import numpy as np
 import pytest
+from mcp_client import connect, is_error
 
 from vixl import Project, VixlError
 from vixl.brushes import BRUSHES
@@ -230,18 +231,17 @@ def test_mcp_tools_cover_new_features(tmp_path):
     import asyncio
 
     from mcp.client.session import ClientSession
-    from mcp.shared.memory import create_connected_server_and_client_session
 
     from vixl.interfaces import mcp_server
 
     async def run():
         server = mcp_server(workspace=tmp_path)
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with connect(server) as client:
             client: ClientSession
 
             async def call(name, arguments):
                 result = await client.call_tool(name, arguments)
-                assert not result.isError, result.content[0].text
+                assert not is_error(result), result.content[0].text
                 return result
 
             await call("vixl_document", {"action": "create", "path": "post.vixl", "size": "instagram-portrait"})
