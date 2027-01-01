@@ -52,3 +52,13 @@ def _local_caller_patterns():
 
     yield
     patterns.SERVING = False
+
+
+@pytest.fixture
+def stub_fonts(monkeypatch):
+    """Every font family resolves to the bundled DejaVu Sans. For tests that apply a roll, which installs its pairing
+    from the font cache or the network whatever VIXL_AUTO_FONTS says."""
+    from vixl import typefaces
+
+    font = (Path(typefaces.DATA) / "DejaVuSans.ttf").read_bytes()
+    monkeypatch.setattr(typefaces, "fetch_font", lambda family, weight=400, *args, **kwargs: (font, family))

@@ -371,7 +371,7 @@ def test_headline_lockups_group_by_proximity(name):
 
 
 @pytest.mark.parametrize("seed", [1001, 1005, 2003])
-def test_rolled_posters_keep_their_hierarchy_and_spacing(seed, tmp_path):  # #680
+def test_rolled_posters_keep_their_hierarchy_and_spacing(seed, tmp_path, stub_fonts):  # #680
     # A roll's thumbnail minimum (85 px on an 18x24 sheet) is larger than the distance one (81 px); it flattens
     # caption, body and lead too, so the roll records and spaces by the raised body and steps the roles up.
     from vixl.typefaces import roll_document

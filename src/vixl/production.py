@@ -15,7 +15,7 @@ from .assets import open_image, read_bounded
 from .assurance import digest
 from .automation import validate_inputs
 from .errors import VixlError, require
-from .fileio import file_lock, temporary
+from .fileio import file_lock, temporary, when_free
 
 
 def write_bytes(path, data, *, replace=False):
@@ -28,7 +28,7 @@ def write_bytes(path, data, *, replace=False):
             stream.flush()
             os.fsync(stream.fileno())
         if replace:
-            os.replace(temp, path)
+            when_free(lambda: os.replace(temp, path))
         else:
             os.link(temp, path)
     finally:
@@ -61,7 +61,7 @@ def publish_file(path, source, *, replace=False):
             target.flush()
             os.fsync(target.fileno())
         if replace:
-            os.replace(temp, path)
+            when_free(lambda: os.replace(temp, path))
         else:
             os.link(temp, path)
     finally:
@@ -71,7 +71,7 @@ def publish_file(path, source, *, replace=False):
 
 def read_json(path):
     try:
-        return json.loads(read_bounded(path, 8 * 1024 * 1024))
+        return json.loads(when_free(lambda: read_bounded(path, 8 * 1024 * 1024)))
     except (ValueError, OSError) as exc:
         raise VixlError("invalid_manifest", "Cannot read production JSON") from exc
 

@@ -661,7 +661,7 @@ def test_validate_flags_style_guidance_colours_and_undefined_template_font_roles
 
 @pytest.mark.parametrize("extra", [{"wood": "#d2a465"},
                                    {"wood": {"color": "#d2a465", "max_fraction": 0.15}, "ballpoint": "#1f3a93"}])
-def test_new_roll_and_layout_in_a_workspace_whose_brand_has_extra_colours(tmp_path, monkeypatch, extra):
+def test_new_roll_and_layout_in_a_workspace_whose_brand_has_extra_colours(tmp_path, monkeypatch, stub_fonts, extra):
     # The rolled palette takes the brand's roles; palette.extra is a table of approved colours, not a role.
     from vixl.cli import main
 
