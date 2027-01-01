@@ -154,7 +154,7 @@ jobs:
         ref: d7f42f9910c075ef34915fa2b95cf28dd2be534a
         path: .toolkit
         persist-credentials: false
-    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
       with:
         node-version: 24
     - name: Stage the complete configured release inventory
