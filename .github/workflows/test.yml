@@ -55,7 +55,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: python -m pip install -e ".[dev]"
       # Content packs (the emoji artwork, the fonts) are fetched once by tests/conftest.py; the key follows the pins.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/vixl/packs
           key: vixl-packs-${{ hashFiles('src/vixl/packs.py') }}
@@ -82,7 +82,7 @@ jobs:
       - run: python -m pip install "uv>=0.5"
       - run: uv sync --frozen --extra dev
       # Content packs (the emoji artwork, the fonts) are fetched once by tests/conftest.py; the key follows the pins.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/vixl/packs
           key: vixl-packs-${{ hashFiles('src/vixl/packs.py') }}
@@ -133,7 +133,7 @@ jobs:
       - run: python -m pip install "uv>=0.5"
       - run: uv pip install --system --resolution ${{ matrix.resolution }} -e ".[dev]" "${{ matrix.mcp }}"
       # Content packs (the emoji artwork, the fonts) are fetched once by tests/conftest.py; the key follows the pins.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/vixl/packs
           key: vixl-packs-${{ hashFiles('src/vixl/packs.py') }}
@@ -150,7 +150,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -e ".[dev]"
       # Content packs (the emoji artwork, the fonts) are fetched once by tests/conftest.py; the key follows the pins.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/vixl/packs
           key: vixl-packs-${{ hashFiles('src/vixl/packs.py') }}
