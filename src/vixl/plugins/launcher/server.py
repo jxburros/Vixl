@@ -25,6 +25,7 @@ HOST = "127.0.0.1"
 MCP_PORT = 8766
 PORT_SPAN = 10  # The server takes the first free port from MCP_PORT, so the address stays the same run after run.
 RECENT = 8
+FOLDER_WAIT = 0.5  # Seconds the page waits for the recent folders; a disconnected network drive can take a minute.
 IDLE_EXIT = 30 * 60  # Seconds without a page or a running workspace before the launcher stops itself.
 MAX_BODY = 65536
 # The page is one file with inline style and script; it may only talk back to this server.
@@ -163,16 +164,44 @@ class Launcher:
         self._lock = threading.RLock()
         self._picking = threading.Lock()
         self._dialog = None
+        self._folders = {}  # Remembered path: the thread asking about it and its last answer.
+        self._asking = threading.Lock()
 
     # Recent folders
 
     def recent(self):
+        return [path for path, found in self.stored() if found][:RECENT]
+
+    def stored(self):
+        """The remembered paths, each with whether it is a folder now: True, False, or None while it has not answered.
+
+        Each is asked about on its own thread and waited for ``FOLDER_WAIT`` seconds in all, because the page shows
+        nothing before this answers."""
         stored = read_json(self.directory / "workspaces.json").get("recent")
-        return [path for path in stored if isinstance(path, str) and Path(path).is_dir()][:RECENT] \
-            if isinstance(stored, list) else []
+        paths = [path for path in stored if isinstance(path, str)] if isinstance(stored, list) else []
+
+        def ask(path, entry):
+            try:
+                entry["found"] = Path(path).is_dir()
+            except (OSError, ValueError):  # Before Python 3.14 ``is_dir`` raises for a folder it may not reach.
+                entry["found"] = False
+
+        entries = []
+        with self._asking:
+            for path in paths:
+                entry = self._folders.setdefault(path, {"found": None, "thread": None})
+                if entry["thread"] is None or not entry["thread"].is_alive():
+                    entry["until"] = time.monotonic() + FOLDER_WAIT
+                    entry["thread"] = threading.Thread(target=ask, args=(path, entry), daemon=True)
+                    entry["thread"].start()
+                entries.append(entry)
+        for entry in entries:
+            entry["thread"].join(max(0, entry["until"] - time.monotonic()))
+        return [(path, entry["found"]) for path, entry in zip(paths, entries)]
 
     def remember(self, folder):
-        paths = [str(folder), *(path for path in self.recent() if path != str(folder))][:RECENT]
+        kept = [path for path, found in self.stored() if found is not False and path != str(folder)]
+        paths = [str(folder), *kept][:RECENT]
         try:
             write_private(self.directory / "workspaces.json", {"recent": paths})
         except OSError:
@@ -184,11 +213,11 @@ class Launcher:
         from ... import __version__
         from .shortcut import self_command
 
+        recent = self.recent()
         with self._lock:
             if self.running is not None and not self.running.alive():
                 self.running = None  # The server thread ended by itself.
             folder = self.running.folder if self.running else self.chosen
-            recent = self.recent()
             start_in = folder.parent if folder else Path(recent[0]).parent if recent else None
             stdio = None
             if folder:

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **The launcher opens when a recent workspace cannot be reached.** One remembered folder that may not be read made the
+  page say "Vixl is not running" at every launch (Python 3.11 to 3.13, which includes the Windows installer), and one on
+  a disconnected network drive left it blank for as long as the drive took to answer. Such a folder is now left out of
+  the recent list until it answers. The page also says that it is opening, and shows the reason when Vixl answers with
+  an error instead of claiming that it stopped.
+
 ## 0.39.0
 
 The launcher covers the upkeep that needed a terminal: it opens another workspace while one runs, shows the designs in

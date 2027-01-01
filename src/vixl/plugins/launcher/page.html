@@ -345,6 +345,7 @@
     <p class="muted">
       A workspace is the folder your agent may read and write: your designs, images and exports live in it.
     </p>
+    <p id="opening" role="status">Opening Vixl…</p>
     <div id="gone" hidden>
       <section>
         <h2 id="gone-title">Vixl is not running</h2>
@@ -509,7 +510,7 @@
 
     function gone(title, text) {
       document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
-      $("app").hidden = true;
+      $("app").hidden = $("opening").hidden = true;
       $("gone").hidden = false;
       if (title) $("gone-title").textContent = title;
       if (text) $("gone-text").textContent = text;
@@ -537,7 +538,7 @@
       state = next;
       const running = state.status === "running";
       const busy = !!waiting;
-      $("gone").hidden = true;
+      $("gone").hidden = $("opening").hidden = true;
       $("app").hidden = false;
       $("folder-name").textContent = state.name || state.folder || "No workspace open yet";
       $("folder-path").textContent = state.folder || "";
@@ -1094,7 +1095,10 @@
     }
     showTab(tab);
     if (key) {
-      api("/api/state").then(render, () => gone());
+      // An error with a status is an answer: Vixl is running, and the person needs to see what it said.
+      api("/api/state").then(render, (error) =>
+        error.status ? gone("Vixl could not open this page", error.message) : gone(),
+      );
       setInterval(refresh, 2000);
     } else gone("Open Vixl from its shortcut", "This address needs the key Vixl adds when it opens the page.");
   </script>

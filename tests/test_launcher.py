@@ -6,6 +6,7 @@ from pathlib import Path
 import plistlib
 import socket
 import threading
+import time
 import tomllib
 from types import SimpleNamespace
 from urllib.error import HTTPError
@@ -300,6 +301,54 @@ def test_recent_list_drops_deleted_folders_and_keeps_the_newest_first(launcher, 
         launcher.start(str(tmp_path / name))
     (tmp_path / "b").rmdir()
     assert [item["name"] for item in launcher.state()["recent"]] == ["c", "a"]
+
+
+def recent_folders(launcher, *paths):
+    server.write_private(launcher.directory / "workspaces.json", {"recent": [str(path) for path in paths]})
+
+
+def test_an_unreadable_recent_folder_does_not_stop_the_page(served, launcher, tmp_path, monkeypatch):
+    """``Path.is_dir`` raises for a folder behind one the person may not read (Python 3.11 to 3.13). The page then
+    said that Vixl was not running, at every launch, because the folder stayed in the list."""
+    (tmp_path / "a").mkdir()
+    recent_folders(launcher, tmp_path / "locked", tmp_path / "a")
+    real = Path.is_dir
+
+    def is_dir(self, **options):
+        if self.name == "locked":
+            raise PermissionError(13, "Permission denied")
+        return real(self, **options)
+
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+    status, state = served.call("/api/state")
+    assert status == 200 and [item["name"] for item in state["recent"]] == ["a"]
+    assert launcher.start(str(tmp_path / "a"))["status"] == "running"
+
+
+def test_a_recent_folder_that_does_not_answer_does_not_hold_up_the_page(launcher, tmp_path, monkeypatch):
+    """A folder on a disconnected network drive can take a minute to answer; it appears once it does."""
+    for name in ("offline", "a"):
+        (tmp_path / name).mkdir()
+    recent_folders(launcher, tmp_path / "offline", tmp_path / "a")
+    real, answer, asked = Path.is_dir, threading.Event(), []
+
+    def is_dir(self, **options):
+        if self.name == "offline":
+            asked.append(self)
+            answer.wait(30)
+        return real(self, **options)
+
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+    try:
+        before = time.monotonic()
+        for _ in range(3):
+            assert [item["name"] for item in launcher.state()["recent"]] == ["a"]
+        assert time.monotonic() - before < 10 and len(asked) == 1
+        launcher.start(str(tmp_path / "a"))  # Opening another folder does not forget the silent one.
+    finally:
+        answer.set()
+    launcher._folders[str(tmp_path / "offline")]["thread"].join(10)
+    assert [item["name"] for item in launcher.state()["recent"]] == ["a", "offline"]
 
 
 def test_idle_launcher_stops_itself_only_when_nothing_runs(launcher, tmp_path):
